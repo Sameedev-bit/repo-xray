@@ -1,0 +1,10 @@
+{
+  "servers": {
+    "example": {
+      "command": "node",
+      "args": [
+        "example.js"
+      ]
+    }
+  }
+}

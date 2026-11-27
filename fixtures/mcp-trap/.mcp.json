@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "example": {
+      "command": "npx",
+      "args": [
+        "--offline",
+        "-y",
+        "./missing-example-package"
+      ]
+    },
+    "local": {
+      "command": "node",
+      "args": [
+        "example.js"
+      ]
+    }
+  }
+}

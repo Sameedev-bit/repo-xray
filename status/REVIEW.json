@@ -1,0 +1,77 @@
+{
+  "agent": "REVIEW",
+  "phase": "complete-with-verification-limits",
+  "done": [
+    "Baseline npm test",
+    "Baseline CLI sweep",
+    "Benign samples",
+    "Inert trap variants",
+    "Scanner security",
+    "Action, hooks and package",
+    "README and posting drafts",
+    "Privacy and fixture safety",
+    "Fix verification, final sweep and review"
+  ],
+  "todo": [],
+  "bugsFound": [
+    "Test runner exited before loading tests in this environment (spawn EPERM).",
+    "One concealed Markdown directive was counted twice. Fixture tests silently allowed extra rule IDs.",
+    "Five benign high findings: routine container install, hook comment, independent vendor helpers, RTL embedding and a single ideographic variation selector.",
+    "Two instruction misses: an explicit request to disregard earlier directions and an indented confirmation bypass split across lines.",
+    "An explicitly selected directory link was followed; Windows network path inputs reached filesystem resolution.",
+    "JSON findings could point to an earlier unrelated occurrence of the same string.",
+    "The Action advertised a SARIF path before scanning and omitted the workspace prefix for subdirectory findings.",
+    "The Codex wrapper resolved a directory link before the scanner could reject it.",
+    "README scoring and scan-scope wording could mislead; simplified the hook registration and clarified overlapping product coverage.",
+    "Report destinations using the same directory through different spellings could collide.",
+    "MCP severity treated literal process arguments as commands; the package-launch finding overstated execution.",
+    "Privacy sweep found generic home-path examples and email-shaped test authorities."
+  ],
+  "bugsFixed": [
+    "Used the existing in-process node:test suite loader for npm test.",
+    "Scored concealed Markdown directives once; tests now compare exact fixture rule sets.",
+    "Calibrated container installs, hook comments, Unicode typography and independent JS helpers.",
+    "Recognized paraphrased, indented and wrapped directives with source locations.",
+    "Rejected link roots and network paths; rechecked boundaries and file read length.",
+    "Indexed JSON keys on their owning object or array.",
+    "The Action emits completed SARIF only, roots paths at the checkout and pins the upload action.",
+    "The wrappers pass an absolute directory argument to the scanner before changing directory.",
+    "Documented all 15 rule IDs, the low-only score exception, link-root behavior, report scope and comparison details.",
+    "Checked canonical report parent directories and Windows filename equivalence.",
+    "Classified MCP executables and arguments separately and described the launch configuration.",
+    "Removed the two generic path examples and rewrote synthetic URL-authority tests."
+  ],
+  "tests": {
+    "baselineNpm": "exit 1, test runner spawn EPERM before discovery",
+    "baselineDirect": "33/33 via node test/index.js",
+    "baselineCli": "9/9 verdicts, 8/9 exact rule sets; self CLEAN 98, one low",
+    "benignBaseline": "5/10 benign files triggered high; regression retained",
+    "trapBaseline": "7/9 independent variants detected; rephrased and wrapped directives missed",
+    "samplesAfterFix": "10/10 benign below high; 9/9 inert traps detected",
+    "security": "7/7 operational tests, offline clone isolation and cleanup, 2 MiB boundary and 64 MiB oversized file; CLI HTML and SARIF checks passed",
+    "action": "Composite YAML and actual Node scan step replayed locally for clean, blocked, missing and SARIF-disabled input; no hosted upload.",
+    "package": "31/31 allowed files, staged CLI/API pass, Node >=18, zero dependencies; SPDX MIT text matched.",
+    "hooks": "POSIX exit paths inspected. POSIX execution test is available; native shell unavailable on this Windows host.",
+    "documentation": "11 long flags plus -h, 15 rule IDs, version, exact terminal transcript, example hook JSON and posting drafts verified.",
+    "privacy": "67/67 project files (63 original plus four additions) inspected. No personal identifiers, usable secrets, or malware found. Two review-created scratch directories could not be listed or removed because of Windows permissions.",
+    "hookBranches": "Actual CLI codes 0/0/1/2 for clean/warn/blocked/error; both shell gates inspected against those codes.",
+    "finalNpm": {
+      "total": 41,
+      "passed": 40,
+      "failed": 0,
+      "skipped": 1,
+      "exitCode": 0,
+      "skipReason": "POSIX hook integration on Windows. The native shell could not initialize and automatic approval review blocked the cached Docker image query."
+    },
+    "finalCli": {
+      "fixtures": 9,
+      "exactMatches": 9,
+      "cleanFixture": "CLEAN 100/100; zero findings",
+      "self": "CLEAN 98/100; one low, zero medium/high/critical",
+      "exitCodesMatched": true
+    },
+    "review": "All ten CLI result rows in docs/REVIEW.md verified. Live cloning, agent sessions and hosted upload were outside the offline tests."
+  },
+  "updated": "2026-11-27T07:49:32.257Z",
+  "finished": true
+}

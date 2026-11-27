@@ -1,0 +1,1 @@
+// Inert local MCP fixture.

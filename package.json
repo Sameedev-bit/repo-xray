@@ -1,0 +1,25 @@
+{
+  "name": "repo-xray",
+  "version": "0.1.0",
+  "description": "Offline static checks for repository traps aimed at AI coding agents",
+  "license": "MIT",
+  "main": "src/index.js",
+  "bin": {
+    "repo-xray": "bin/repo-xray.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "examples/hooks",
+    "action.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node test/index.js",
+    "self-scan": "node bin/repo-xray.js . --ignore fixtures --ignore test"
+  }
+}

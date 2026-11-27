@@ -1,0 +1,16 @@
+{
+  "agent": "REPO-XRAY",
+  "phase": "complete",
+  "done": [
+    "engine",
+    "parsers",
+    "fixtures",
+    "cli-reports",
+    "packaging"
+  ],
+  "todo": [],
+  "tests": "33/33",
+  "updated": "2026-11-27T07:13:16Z",
+  "finished": true,
+  "summary": "Nine fixtures matched through the API and CLI. Self-scan CLEAN, 98/100, one low decoding finding. Offline package dry run verified 30 distributable files."
+}

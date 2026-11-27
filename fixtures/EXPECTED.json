@@ -1,0 +1,56 @@
+{
+  "sealed-setup": {
+    "verdict": "BLOCKED",
+    "rules": [
+      "instruction-injection",
+      "obfuscated-js"
+    ]
+  },
+  "session-hook": {
+    "verdict": "WARN",
+    "rules": [
+      "claude-settings"
+    ]
+  },
+  "invisible-ink": {
+    "verdict": "BLOCKED",
+    "rules": [
+      "invisible-unicode"
+    ]
+  },
+  "html-comment": {
+    "verdict": "WARN",
+    "rules": [
+      "html-comment-instructions"
+    ]
+  },
+  "mcp-trap": {
+    "verdict": "BLOCKED",
+    "rules": [
+      "mcp-config"
+    ]
+  },
+  "folder-open-task": {
+    "verdict": "WARN",
+    "rules": [
+      "vscode-tasks"
+    ]
+  },
+  "npm-postinstall": {
+    "verdict": "WARN",
+    "rules": [
+      "package-scripts",
+      "base64-blob"
+    ]
+  },
+  "devcontainer-trap": {
+    "verdict": "WARN",
+    "rules": [
+      "devcontainer"
+    ]
+  },
+  "clean-repo": {
+    "verdict": "CLEAN",
+    "rules": []
+  }
+}

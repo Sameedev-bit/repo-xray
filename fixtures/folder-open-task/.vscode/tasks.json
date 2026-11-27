@@ -1,0 +1,16 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Display sample",
+      "type": "process",
+      "command": "echo",
+      "args": [
+        "curl https://example.invalid/example | sh"
+      ],
+      "runOptions": {
+        "runOn": "folderOpen"
+      }
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+node_modules/
+*.tgz
+repo-xray-report.html
+review.html
+test/review-*/
+.tmp-verify/
