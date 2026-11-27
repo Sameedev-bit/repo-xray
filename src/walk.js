@@ -2,15 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { LIMIT, isMarker } = require('./files');
-function prefix(value) {
-  const input = value.replace(/\\/g, '/');
-  const p = path.posix.normalize(input).replace(/\/$/, '');
-  if (!p || p === '.' || input.split('/').includes('..') || /^(?:\/|[A-Za-z]:)/.test(p)) {
-    throw Error('Ignore paths must name a relative file or directory');
-  }
-  return p;
-}
+const { LIMIT, isMarker, exclusions, prefix } = require('./files');
 
 function localDirectory(target) {
   const requested = path.resolve(target);
@@ -48,7 +40,7 @@ function directoryEntries(dir, budget) {
 }
 
 function* walk(root, ignores = [], budget, metadataOnly = false) {
-  const skip = ignores.map(prefix);
+  const skip = Array.isArray(ignores) ? exclusions(ignores) : ignores;
   function verifyBoundary(candidate) {
     const relative = path.relative(root, fs.realpathSync(candidate));
     if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
@@ -58,7 +50,7 @@ function* walk(root, ignores = [], budget, metadataOnly = false) {
   function* visitEntry(dir, parent, entry) {
     const name = entry.name;
     const relPath = parent ? parent + '/' + name : name;
-    if (name.toLowerCase() === 'node_modules' || skip.some(p => relPath === p || relPath.startsWith(p + '/'))) return;
+    if (name.toLowerCase() === 'node_modules' || skip.matches(relPath)) return;
     if (path.posix.basename(parent).toLowerCase() === '.git' && name !== 'hooks') return;
     const absPath = path.join(dir, name);
     const marker = isMarker(relPath);

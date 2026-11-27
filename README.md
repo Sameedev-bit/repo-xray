@@ -10,7 +10,9 @@ On November 17, 2026, Bitdefender Labs reported 22 malicious GitHub links target
 
 ## Try it in your browser
 
-Paste a public GitHub repository URL and select **Scan**. Findings link to the inspected commit. The three example buttons scan individual fixture directories. A shared URL such as `?repo=owner/repo` fills in the input and waits for a click. [Try it in your browser](https://sameedev-bit.github.io/repo-xray/)
+Paste a public GitHub repository URL and select **Scan**. To skip files or directories, enter one relative path per line in **Exclude paths**. Findings link to the inspected commit. Shared links prefill the fields and wait for a click. [Try it in your browser](https://sameedev-bit.github.io/repo-xray/)
+
+The full scan of repo-xray is **BLOCKED** because the repository ships deliberately unsafe test cases. The self-scan example sets `ignore=fixtures,test` to reproduce the public portion of `npm run self-scan`. The result is **Partial · CLEAN**. Expand the exclusion count to see the skipped files, or select **Clear exclusions and rescan** to inspect the fixtures too. [Open the prefilled self-scan](https://sameedev-bit.github.io/repo-xray/?repo=Sameedev-bit/repo-xray&ignore=fixtures,test)
 
 Use `owner/repo`, a GitHub URL, or a folder URL such as `github.com/owner/repo/tree/main/docs`. Add `?ref=tag-or-commit` to a repository name to choose a ref. For a branch containing a slash, use `owner/repo?ref=feature%2Fdemo` or `github.com/owner/repo/tree/feature/demo/docs?ref=feature%2Fdemo`.
 
@@ -22,18 +24,18 @@ Only committed entries in the selected folder are in scope. Symlinks, submodules
 
 ## Install
 
-Use Node.js 18 or later. The npm commands below target v0.4.0 once the maintainer publishes it. The source commands work with a reviewed checkout.
+Use Node.js 18 or later. The npm commands below target v0.4.1 once the maintainer publishes it. The source commands work with a reviewed checkout.
 
 Run once from a trusted working directory. The first package download requires network access.
 
 ```sh
-npx @sameedev-bit/repo-xray@0.4.0 ./candidate
+npx @sameedev-bit/repo-xray@0.4.1 ./candidate
 ```
 
 For a global install, use the same scoped package name. The executable is `repo-xray`.
 
 ```sh
-npm i -g @sameedev-bit/repo-xray@0.4.0
+npm i -g @sameedev-bit/repo-xray@0.4.1
 repo-xray ./candidate
 ```
 
@@ -88,7 +90,13 @@ In the CLI, a GitHub URL selects an anonymous, shallow clone of the default bran
 | `package-scripts`, `git-hooks`, `devcontainer` | npm install and prepare scripts, Git/Husky hooks and dev container lifecycle commands. A routine in-container npm install still earns a medium finding because it can run dependency scripts. |
 | `oversized-file`, `repo-ignore-file` | An info finding identifies a regular file over 2 MiB. A medium finding identifies recognized repository-supplied scanner suppression filenames. |
 
-Callers can exclude files or directory trees with CLI `--ignore` arguments or the API's `ignore` array. The walker applies its built-in exclusions independently of repository ignore files, including `.gitignore`.
+## Exclusions and trust
+
+Only the caller can set exclusions, using the browser field, repeated CLI `--ignore` flags, the API's `ignore` array or the Action's `ignore` input. Paths are relative to the selected scan root. Each matches the named entry and its descendants.
+
+In the CLI, browser and API, each path can contain up to 4096 UTF-8 bytes, with at most 255 bytes per component. These inputs reject absolute paths, parent components, empty segments, control characters and glob patterns. The same syntax checks apply to percent-encoded values. The Action retains its v0.4.0 workflow input rules, which normalize repeated separators and match characters such as brackets literally.
+
+A repository could conceal a startup hook by naming it in its own ignore file. Across the CLI, Action, hooks and browser, repo-xray disregards repository suppression settings and flags recognized suppression filenames with `repo-ignore-file`. A caller exclusion makes the verdict partial even if it matches zero files. On the web, review any exclusions supplied by a shared link before scanning. Excluded files use no raw download budget.
 
 The scanner checks commands in both Claude settings files for SessionStart, PreToolUse, PostToolUse, UserPromptSubmit, Stop, SubagentStop, Notification and PreCompact. It also examines Cursor hooks, VS Code folder-open tasks and workspace hook settings. Dev container coverage includes initializeCommand, onCreateCommand, updateContentCommand, postCreateCommand, postStartCommand and postAttachCommand, including argument arrays and parallel named commands.
 
@@ -158,7 +166,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - uses: Sameedev-bit/repo-xray@v0.4.0
+      - uses: Sameedev-bit/repo-xray@v0.4.1
         id: xray
         with:
           path: .

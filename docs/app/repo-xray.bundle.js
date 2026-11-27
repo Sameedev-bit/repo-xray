@@ -5,6 +5,41 @@ const modules = {
 "src/files.js": function(module, load) {
 'use strict';
 const LIMIT = 2 * 1024 * 1024;
+const invalidPrefix = 'Ignore paths must name a literal relative file or directory without parent or empty segments, control characters or glob patterns.';
+const encoder = new TextEncoder();
+
+function literalPrefix(value) {
+  if (/[\x00-\x1f\x7f]/.test(value)) throw Error(invalidPrefix);
+  // A single trailing separator names a directory. Accept ./ as in the CLI.
+  const parts = value.replace(/\\/g, '/').replace(/\/$/, '').split('/');
+  const path = parts.filter(part => part !== '.').join('/');
+  if (!path.trim() || parts.includes('') || parts.includes('..') || /^[A-Za-z]:/.test(path) ||
+      /[*?[\]{}]|(?:^|\/)!|[!+@]\(/.test(path)) throw Error(invalidPrefix);
+  return path;
+}
+
+function prefix(value) {
+  if (typeof value !== 'string') throw Error(invalidPrefix);
+  if (value.length > 4096 || encoder.encode(value).length > 4096 ||
+      value.split(/[\\/]/).some(part => encoder.encode(part).length > 255)) {
+    throw Error('Ignore paths must be relative and fit within 4096 UTF-8 bytes, with at most 255 bytes per component.');
+  }
+  const path = literalPrefix(value);
+  // Inspect URL-escaped ASCII syntax even if a shared link encoded it repeatedly.
+  // Match the original literal spelling so a percent escape cannot change the target.
+  let spelling = value;
+  while (/%[\da-f]{2}/i.test(spelling)) {
+    spelling = spelling.replace(/%([\da-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+    literalPrefix(spelling);
+  }
+  return path;
+}
+
+function exclusions(values = [], normalize = prefix) {
+  const paths = [...new Set(values.map(normalize))];
+  return { paths, matches: path => paths.some(p => path === p || path.startsWith(p + '/')) };
+}
+
 const ignoreMarker = /^(?:\.?repo[-_.]?xray[-_.]?(?:ignore|allowlist)(?:\..*)?|\.repo[-_.]?xray(?:rc|\.ya?ml|\.json|\.toml)|(?:ignore|allowlist)(?:\..*)?)$/i;
 function isMarker(rel) {
   const name = rel.split('/').pop();
@@ -31,7 +66,7 @@ function decodeText(bytes) {
   if (!bytes.includes(0)) return new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
 }
 
-module.exports = { LIMIT, isMarker, decodeText };
+module.exports = { LIMIT, isMarker, decodeText, prefix, exclusions };
 },
 "src/finding.js": function(module, load) {
 'use strict';
@@ -368,7 +403,7 @@ function mcp(config, add) {
 module.exports = { entries, list, atPath, jsonc, jsonRule, dangerous, hooks, mcp };
 },
 "package.json": function(module, load) {
-module.exports = {"version":"0.4.0"};
+module.exports = {"version":"0.4.1"};
 },
 "src/rules/base64-blob.js": function(module, load) {
 'use strict';
@@ -831,7 +866,7 @@ function scanFiles(rules, entries, { target = '.', root = target, context = {}, 
     const relPath = entry.relPath ?? entry.path;
     if (isMarker(relPath) && !markers.has(relPath)) {
       markers.add(relPath);
-      batches.push([finding({ relPath, text: '' }, 'repo-ignore-file', 'config', 'medium', 0, 'Repository-supplied scanner suppression file. Its contents have no authority.')]);
+      batches.push([finding({ relPath, text: '' }, 'repo-ignore-file', 'config', 'medium', 0, 'Repository-supplied scanner suppression file. repo-xray intentionally ignored its suppression settings.')]);
     }
     if (entry.marker) continue;
     const size = entry.size ?? entry.bytes?.byteLength ?? new TextEncoder().encode(entry.text).byteLength;
@@ -892,6 +927,18 @@ const builtin = createScanner([
   load("src/parsers/vscode-tasks.js")
 ]);
 module.exports = { ...builtin, createScanner };
+},
+"src/report/exclusions.js": function(module, load) {
+'use strict';
+const { reveal } = load("src/finding.js");
+
+function describeExclusions(paths) {
+  const count = paths.length + (paths.length === 1 ? ' path' : ' paths');
+  return 'Caller exclusions (' + count + ') · ' + paths.map(p => JSON.stringify(reveal(p))).join(', ') +
+    '. Repository ignore settings have no effect.';
+}
+
+module.exports = { describeExclusions };
 }
 };
 const cache = new Map();
@@ -904,7 +951,8 @@ function load(id) {
   return cache.get(id).exports;
 }
 const { scanFiles } = load('src/core.js');
-const { LIMIT, isMarker } = load('src/files.js');
+const { LIMIT, isMarker, exclusions } = load('src/files.js');
 const { reveal } = load('src/finding.js');
-globalThis.RepoXray = Object.freeze({ scanFiles, LIMIT, isMarker, reveal });
+const { describeExclusions } = load('src/report/exclusions.js');
+globalThis.RepoXray = Object.freeze({ scanFiles, LIMIT, isMarker, exclusions, reveal, describeExclusions });
 })();

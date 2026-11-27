@@ -1,0 +1,24 @@
+{
+  "agent": "FIX-041",
+  "phase": "complete",
+  "done": [
+    "Shared relative-path validation and prefix matching between the CLI and Pages.",
+    "Added pre-scan disclosure, shared-link warning, skipped-file list, partial verdict and clear-and-rescan control.",
+    "Added the opt-in repository example, trust documentation, release metadata and changelog for 0.4.1.",
+    "Added caller exclusion notices to terminal and HTML output and an optional excluded array to JSON.",
+    "Rebuilt the browser bundle and verified the release offline."
+  ],
+  "todo": [],
+  "tests": [
+    "node test/index.js passed 106/106 with zero skips.",
+    "All 11 fixtures matched fixtures/EXPECTED.json, including CLI and browser VM comparisons.",
+    "Standalone web suite passed 29/29. Mocked requests verified excluded files consume no downloads and shared links make zero requests before submission.",
+    "Public working tree in the browser VM: unrestricted BLOCKED 0/100, with fixtures and test excluded Partial CLEAN 100/100. All 38 matched files skipped.",
+    "Local unrestricted scan: BLOCKED 0/100 with 19 findings. npm run self-scan: CLEAN 100/100 with zero findings.",
+    "node scripts/build-web.js produced a byte-identical bundle in the freshness check. git diff --check passed.",
+    "Privacy sweep of 137 release files, including 4 PNGs, found no unexpected emails, credentials, machine paths, personal attribution or image metadata."
+  ],
+  "updated": "2026-11-27T21:29:45.643Z",
+  "finished": true,
+  "summary": "0.4.1 discloses caller exclusions before and after browser scans. The self-scan is visibly partial, and clearing the exclusions restores the BLOCKED verdict. All release checks passed offline."
+}

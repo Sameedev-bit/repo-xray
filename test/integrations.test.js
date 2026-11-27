@@ -62,6 +62,23 @@ test('Action ignores comma- and newline-separated paths relative to the target',
   assert.deepEqual(readOutputs(output), { verdict: 'WARN', score: '80', findings: '1', sarif: '' });
 });
 
+test('Action preserves literal v0.4.0 workflow exclusions and reports repository suppression files', t => {
+  const workspace = scratch(t), temp = scratch(t);
+  for (const dir of ['[generated]', 'live']) {
+    fs.cpSync('fixtures/startup-hook-script', path.join(workspace, 'src', dir), { recursive: true });
+  }
+  fs.writeFileSync(path.join(workspace, '.repo-xray-ignore'), 'src/live');
+  const output = path.join(temp, 'outputs');
+  assert.equal(run({ GITHUB_WORKSPACE: workspace, GITHUB_OUTPUT: output, RUNNER_TEMP: temp,
+    SCAN_TARGET: '.', SCAN_THRESHOLD: 'blocked', SCAN_IGNORE: 'src//[generated], src/*', WANT_SARIF: 'true' }), 1);
+  const { verdict, sarif } = readOutputs(output);
+  assert.equal(verdict, 'BLOCKED');
+  const hits = JSON.parse(fs.readFileSync(sarif)).runs[0].results;
+  assert.deepEqual(hits.map(f => [f.ruleId, f.locations[0].physicalLocation.artifactLocation.uri]), [
+    ['repo-ignore-file', '.repo-xray-ignore'], ['claude-settings', 'src/live/.claude/settings.json']
+  ]);
+});
+
 test('POSIX hook entry points gate the actual scanner and a stand-in Codex executable',
   { skip: process.platform === 'win32' ? 'Examples require a POSIX shell' : false }, t => {
     const shell = '/bin/sh';

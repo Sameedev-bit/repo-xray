@@ -22,6 +22,7 @@ function build() {
     modules.set(id, body.trimEnd());
   }
   include('src/core.js');
+  include('src/report/exclusions.js');
   for (const name of rulePaths()) {
     if (!modules.has('src/' + name)) throw Error('Missing in-memory rule registration: ' + name);
   }
@@ -43,9 +44,10 @@ function load(id) {
   return cache.get(id).exports;
 }
 const { scanFiles } = load('src/core.js');
-const { LIMIT, isMarker } = load('src/files.js');
+const { LIMIT, isMarker, exclusions } = load('src/files.js');
 const { reveal } = load('src/finding.js');
-globalThis.RepoXray = Object.freeze({ scanFiles, LIMIT, isMarker, reveal });
+const { describeExclusions } = load('src/report/exclusions.js');
+globalThis.RepoXray = Object.freeze({ scanFiles, LIMIT, isMarker, exclusions, reveal, describeExclusions });
 })();
 `;
 }

@@ -8,6 +8,16 @@ const { sarif } = require('./report/json');
 const { failingVerdicts } = require('./score');
 const { localDirectory } = require('./walk');
 
+// Workflow inputs retain the v0.4.0 literal-prefix grammar, including bracketed names.
+function actionPrefix(value) {
+  const input = value.replace(/\\/g, '/');
+  const prefix = path.posix.normalize(input).replace(/\/$/, '');
+  if (!prefix || prefix === '.' || input.split('/').includes('..') || /^(?:\/|[A-Za-z]:)/.test(prefix)) {
+    throw Error('Ignore paths must name a relative file or directory');
+  }
+  return prefix;
+}
+
 function run(env) {
   try {
     const workspace = fs.realpathSync(env.GITHUB_WORKSPACE);
@@ -26,7 +36,7 @@ function run(env) {
       if (relative) prefix = relative.split(path.sep).join('/') + '/';
       output = path.join(env.RUNNER_TEMP, 'repo-xray-' + randomUUID() + '.sarif');
     }
-    const report = scan(target, { ignore });
+    const report = scan(target, { ignore }, actionPrefix);
     if (output) writeReport(output, sarif(report, prefix));
     fs.appendFileSync(env.GITHUB_OUTPUT, [
       'verdict=' + report.verdict, 'score=' + report.score,

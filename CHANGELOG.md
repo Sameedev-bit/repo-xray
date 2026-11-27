@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+- Added caller-controlled exclusions to the Pages scanner and a shareable repo-xray self-scan. The page discloses link-supplied exclusions before scanning and lists skipped files with a one-click rescan in the partial report.
+- Shared path validation and prefix matching across browser and local scans. Exclusions apply before downloads. Overlong paths, encoded traversal and glob patterns are rejected. Recognized repository suppression files produce a finding explaining that their settings were ignored.
+- Terminal and HTML reports identify caller exclusions. JSON reports with exclusions include `partial: true` and an `excluded` array of caller-supplied path prefixes.
+
 ## 0.4.0
 
 - Added a client-side GitHub Pages scanner for public repositories, with commit-pinned evidence links, three fixture examples and visible API quota.

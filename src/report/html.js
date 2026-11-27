@@ -1,5 +1,6 @@
 'use strict';
 const { reveal } = require('../finding');
+const { describeExclusions } = require('./exclusions');
 const { weights } = require('../score');
 
 const levels = Object.keys(weights);
@@ -77,7 +78,8 @@ ${filters.join('\n')}
 </style></head><body><div class="wrap">
 <header class="mast"><b><span class="reticle" aria-hidden="true"></span>repo-xray</b><span>Repository scan report</span></header>
 <section class="film ${verdict}" aria-label="Scan summary"><div class="subject"><span class="eyebrow">Repository</span><h1>${escape(report.root)}</h1>
-<div class="verdict"><i></i>${verdict}</div></div>
+<div class="verdict"><i></i>${report.excluded?.length ? 'Partial · ' : ''}${verdict}</div>
+${report.excluded?.length ? '<p>' + escape(describeExclusions(report.excluded)) + '</p>' : ''}</div>
 <div class="instrument"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ticks" cx="60" cy="60" r="56"/><circle class="track" cx="60" cy="60" r="48"/><circle class="arc" cx="60" cy="60" r="48" pathLength="100" stroke-dasharray="${score} 100"/></svg>
 <div><strong>${score}</strong><span>/100</span></div></div></section>
 <div class="metrics"><b>${escape(report.filesScanned)} files scanned</b>${levels.map(s => `<span class="chip ${s}"><i></i>${Number(report.counts[s]) || 0} ${s}</span>`).join('')}</div>

@@ -18,7 +18,7 @@ function scanFiles(rules, entries, { target = '.', root = target, context = {}, 
     const relPath = entry.relPath ?? entry.path;
     if (isMarker(relPath) && !markers.has(relPath)) {
       markers.add(relPath);
-      batches.push([finding({ relPath, text: '' }, 'repo-ignore-file', 'config', 'medium', 0, 'Repository-supplied scanner suppression file. Its contents have no authority.')]);
+      batches.push([finding({ relPath, text: '' }, 'repo-ignore-file', 'config', 'medium', 0, 'Repository-supplied scanner suppression file. repo-xray intentionally ignored its suppression settings.')]);
     }
     if (entry.marker) continue;
     const size = entry.size ?? entry.bytes?.byteLength ?? new TextEncoder().encode(entry.text).byteLength;

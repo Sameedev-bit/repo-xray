@@ -1,5 +1,5 @@
 import { lineUrl } from './github.js';
-const { reveal } = globalThis.RepoXray;
+const { reveal, describeExclusions } = globalThis.RepoXray;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -44,12 +44,33 @@ function card(hit, result) {
   return article;
 }
 
-export function renderReport(container, result) {
+export const linkWarning = 'This link set exclusions. Clear the field for a full scan.';
+
+export function renderReport(container, result, { fromLink, clearAndRescan } = {}) {
   const { report, sha, ref, omitted, archived } = result;
   container.replaceChildren(element('h2', report.root));
+  if (report.excluded?.length) {
+    const notice = element('div', undefined, 'exclusions');
+    notice.append(element('strong', describeExclusions(report.excluded)));
+    if (fromLink) notice.append(element('p', linkWarning));
+    const count = result.excludedFiles.length;
+    const list = element('details');
+    list.append(element('summary', count + (count === 1 ? ' file' : ' files') + ' not scanned due to exclusions'));
+    if (count) {
+      const files = element('pre');
+      files.textContent = result.excludedFiles.map(path => reveal(path)).join('\n');
+      list.append(files);
+    }
+    notice.append(list);
+    const clear = element('button', 'Clear exclusions and rescan');
+    clear.type = 'button';
+    clear.addEventListener('click', clearAndRescan);
+    notice.append(clear);
+    container.append(notice);
+  }
   if (omitted) container.append(element('p', 'Partial scan · ' + omitted + ' files omitted at the 400-file or 8 MiB download limit. The score covers inspected files only.', 'partial'));
   const summary = element('div', undefined, 'summary');
-  summary.append(element('strong', (omitted ? 'Partial · ' : '') + report.verdict, 'badge ' + report.verdict),
+  summary.append(element('strong', (omitted || report.excluded?.length ? 'Partial · ' : '') + report.verdict, 'badge ' + report.verdict),
     element('strong', report.score + '/100'), element('small', report.filesScanned + ' text files scanned'),
     element('small', ref + ' · ' + String(sha).slice(0, 12) + (archived ? ' · archived' : '')));
   container.append(summary);

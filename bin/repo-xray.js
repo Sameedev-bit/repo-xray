@@ -26,7 +26,8 @@ function parse(args) {
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     function value() {
-      if (!args[i+1] || args[i+1].startsWith('-')) throw Error('Missing value for ' + arg);
+      const next = args[i+1];
+      if (next === undefined || next.startsWith('-') || (next === '' && arg !== '--ignore')) throw Error('Missing value for ' + arg);
       return args[++i];
     }
     switch (arg) {

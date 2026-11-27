@@ -70,7 +70,7 @@ Rules must be pure (no fs writes, no exec). The local adapter discovers trusted 
 ## Report schema (scan() result)
 ```json
 {
-  "tool": "repo-xray", "version": "0.4.0",
+  "tool": "repo-xray", "version": "0.4.1",
   "target": "<path or url as given>", "root": "<display root, never an absolute home path>",
   "scannedAt": "ISO-8601", "filesScanned": 123, "durationMs": 45,
   "score": 0-100, "verdict": "CLEAN | WARN | BLOCKED",
@@ -79,10 +79,12 @@ Rules must be pure (no fs writes, no exec). The local adapter discovers trusted 
 }
 ```
 
+When the caller sets exclusions, the report also includes `partial: true` and `excluded`, an array of normalized, scan-root-relative path prefixes. The verdict and score cover the inspected files.
+
 ## Severity, score, verdict
 Weights: critical 40, high 20, medium 8, low 2, info 0. score = max(0, 100 - sum(weights)).
 Verdict: any critical, or score < 50 -> BLOCKED; any high or medium, or score < 90 -> WARN; else CLEAN.
-Low/info alone never exceed WARN. A clean ordinary repo (including repo-xray itself) must be CLEAN or WARN with only low/info.
+Low/info alone never exceed WARN. A scan of repo-xray including its deliberate trap fixtures yields BLOCKED. The self-scan example excludes the fixture and test directories and reports a partial verdict.
 
 ## Detection coverage
 ENGINE (content rules):
@@ -114,7 +116,7 @@ repo-xray <path-or-github-url> [options]
   --open                 open HTML report in default browser (start/open/xdg-open on the REPORT FILE only)
   --fail-on <level>      blocked (default) | warn | never   -> controls exit code
   --min-severity <lvl>   hide findings below level in terminal output
-  --ignore <path>        repeatable; skip a relative path prefix (CLI only; in-repo ignore files are NEVER honored)
+  --ignore <path>        repeatable; skip a relative path prefix (caller controlled; in-repo ignore files are NEVER honored)
   --quiet  --no-color  --version  --help
 ```
 Exit codes: 0 = passed fail-on threshold, 1 = verdict at/above --fail-on, 2 = usage/scan error.

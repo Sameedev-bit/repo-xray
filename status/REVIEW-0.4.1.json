@@ -1,0 +1,35 @@
+{
+  "agent": "REVIEW-041",
+  "phase": "complete",
+  "done": [
+    "Reviewed and corrected the v0.4.1 candidate, including caller-only exclusions on all scanner surfaces.",
+    "Verified report disclosure, URL behavior, input parity, backward-compatible report fields, Action inputs and hook decisions.",
+    "Completed release, fixture, bundle and privacy checks offline."
+  ],
+  "todo": [],
+  "results": [
+    "node test/index.js passed 107/107 with zero skips. All 11 fixture directories matched fixtures/EXPECTED.json across CLI, API and browser VM.",
+    "npm run self-scan returned Partial CLEAN 100/100, zero findings. The unrestricted CLI returned BLOCKED 0/100 with 19 findings.",
+    "The mocked browser scan returned BLOCKED 0/100 in full and Partial CLEAN 100/100 with fixtures and test excluded. All 38 corresponding files were skipped before download.",
+    "Prefill made zero requests. The UI disclosed caller exclusions and link provenance as text, counted zero and nonzero matches, and fetched previously excluded files on a full rescan.",
+    "The CLI and web rejected empty, absolute, parent, overlong, encoded traversal and glob arguments. Repo-ignore-file and the finding named by the repository suppression file remained visible in the CLI, browser, Action SARIF and all three hook hosts.",
+    "The release manifests, CLI, bundle, page, README URL and changelog agree on v0.4.1. git diff --check passed. The privacy sweep covered 140 release paths and four PNGs with no unresolved findings.",
+    "node scripts/build-web.js reproduced the 46,235-byte working-tree candidate exactly. SHA-256 cda37c870d0ef251384f6b58f8fb4787c22579fac9884314299300c83d063762. The same bytes differ from git show HEAD:docs/app/repo-xray.bundle.js. HEAD 701b5e9 is v0.4.0."
+  ],
+  "problemsFound": [
+    "Shared validation accepted overlong paths, encoded traversal and glob syntax.",
+    "An explicitly empty URL exclusion bypassed validation, and editing a path to an equivalent spelling could remove its link warning.",
+    "Report notices lacked explicit repository trust wording and a caller-prefix count. JSON lacked an explicit partial flag.",
+    "The stricter parser changed the Action’s v0.4.0 handling of literal paths such as bracketed directory names.",
+    "The requested committed-bundle comparison fails because the only bundle in HEAD is v0.4.0."
+  ],
+  "problemsFixed": [
+    "Applied literal path, byte length, glob and encoded-syntax checks in the shared CLI and browser validator. An explicit empty URL exclusion now reports the shared validation error.",
+    "Added caller-prefix counts, repository trust wording, and an optional partial flag. Equivalent edits retain link provenance.",
+    "Preserved the Action’s v0.4.0 literal-prefix normalization with the same caller-controlled matching."
+  ],
+  "updated": "2026-11-27T21:37:38.280Z",
+  "pass": false,
+  "finished": true,
+  "summary": "All v0.4.1 working-tree checks passed. The sole failed requirement is byte equality with the committed bundle at v0.4.0 HEAD. The review used read-only Git commands."
+}

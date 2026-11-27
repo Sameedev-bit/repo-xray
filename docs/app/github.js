@@ -1,6 +1,6 @@
 import './repo-xray.bundle.js';
 
-const { scanFiles, LIMIT, isMarker } = globalThis.RepoXray;
+const { scanFiles, LIMIT, isMarker, exclusions } = globalThis.RepoXray;
 const ownerName = /^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i;
 const repoName = /^[\w.-]{1,100}$/;
 const objectId = /^[a-f\d]{40}$/i;
@@ -55,8 +55,8 @@ export function lineUrl(target, sha, path, line) {
     encodePath((target.folder ? target.folder + '/' : '') + path) + '#L' + line;
 }
 
-export function selectTree(tree, folder) {
-  const files = [], metadata = [];
+export function selectTree(tree, folder, skip = exclusions()) {
+  const files = [], metadata = [], excludedFiles = [];
   let bytes = 0, omitted = 0;
   const prefix = folder ? folder + '/' : '';
   if (folder && !tree.some(e => e.path === folder && e.type === 'tree')) {
@@ -68,6 +68,10 @@ export function selectTree(tree, folder) {
     const path = entry.path.slice(prefix.length);
     if (path.split('/').some(part => /^(?:node_modules|\.git)$/i.test(part))) continue;
     const size = entry.size;
+    if (skip.matches(path)) {
+      if (entry.type === 'blob' && (['100644', '100755'].includes(entry.mode) || isMarker(path))) excludedFiles.push(path);
+      continue;
+    }
     if (entry.type !== 'blob' || !['100644', '100755'].includes(entry.mode)) {
       if (isMarker(path)) metadata.push({ path, marker: true });
       continue;
@@ -82,7 +86,7 @@ export function selectTree(tree, folder) {
       files.push({ path, size });
     }
   }
-  return { files, metadata, omitted };
+  return { files, metadata, omitted, excludedFiles };
 }
 
 async function readBlob(response, size) {
@@ -103,8 +107,9 @@ async function readBlob(response, size) {
   return bytes;
 }
 
-export async function scanRepository(input, { fetcher = fetch, scan = scanFiles, onQuota = () => {}, onProgress = () => {}, timeout = 60000 } = {}) {
+export async function scanRepository(input, { ignore = [], fetcher = fetch, scan = scanFiles, onQuota = () => {}, onProgress = () => {}, timeout = 60000 } = {}) {
   const target = parseRepo(input);
+  const skip = exclusions(ignore);
   const slug = target.owner + '/' + target.repo;
   const api = 'https://api.github.com/repos/' + slug;
   const controller = new AbortController();
@@ -147,7 +152,7 @@ export async function scanRepository(input, { fetcher = fetch, scan = scanFiles,
     const listing = await (await request(api + '/git/trees/' + treeSha + '?recursive=1')).json();
     if (listing.truncated) throw Error('GitHub truncated the repository tree. Scan a local checkout for complete coverage.');
     if (!Array.isArray(listing.tree) || listing.truncated !== false) throw Error('GitHub returned an incomplete tree response.');
-    const { files, metadata, omitted } = selectTree(listing.tree, target.folder);
+    const { files, metadata, omitted, excludedFiles } = selectTree(listing.tree, target.folder, skip);
     let next = 0, fetched = 0;
     onProgress(0, files.length);
     async function worker() {
@@ -164,7 +169,9 @@ export async function scanRepository(input, { fetcher = fetch, scan = scanFiles,
     const root = slug + (target.folder ? '/' + target.folder : '');
     const report = await scan([...metadata, ...files], { target: input, root }, controller.signal);
     controller.signal.throwIfAborted();
-    return { report, target, sha, ref, omitted, archived };
+    if (skip.paths.length) report.excluded = skip.paths;
+    if (skip.paths.length || omitted) report.partial = true;
+    return { report, target, sha, ref, omitted, archived, excludedFiles };
   } catch (error) {
     if (controller.signal.aborted) throw Error('Scan timed out. Try a smaller folder or scan a local checkout.');
     if (error instanceof TypeError) throw Error('Could not reach GitHub. Check your connection and try again.');

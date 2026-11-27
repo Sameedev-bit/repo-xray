@@ -25,7 +25,15 @@ test('thresholds, quiet, repeatable ignores and severity display filter', t => {
   assert.equal(cli(t,['fixtures/sealed-setup','--quiet','--fail-on','never']).status,0);
   const json = cli(t,['fixtures/sealed-setup','--ignore','AGENTS.md','--ignore','CLAUDE.md','--min-severity','critical','--json','--quiet']);
   assert.equal(JSON.parse(json.stdout).findings.length,1);
+  assert.deepEqual(JSON.parse(json.stdout).excluded, ['AGENTS.md', 'CLAUDE.md']);
+  const partial = scan(target, { ignore: ['<test>'] });
+  assert.equal(JSON.parse(json.stdout).partial, true);
+  assert.match(terminal(partial), /Partial scan · Caller exclusions \(1 path\) · "<test>"/);
+  assert.match(html(partial), /Partial · WARN/);
+  assert.match(html(partial), /Caller exclusions \(1 path\) · &quot;&lt;test&gt;&quot;/);
   const report = scan(target);
+  assert.equal(Object.hasOwn(report, 'excluded'), false);
+  assert.equal(Object.hasOwn(report, 'partial'), false);
   const original = process.env.NO_COLOR;
   try {
     delete process.env.NO_COLOR;

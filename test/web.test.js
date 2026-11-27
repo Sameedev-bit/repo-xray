@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { build } = require('../scripts/build-web');
-const { cli } = require('./support');
+const { cli, scratch, capture } = require('./support');
 const expected = require('../fixtures/EXPECTED.json');
 const bundle = fs.readFileSync(path.resolve(__dirname, '../docs/app/repo-xray.bundle.js'));
 const api = 'https://api.github.com/repos/example/demo';
@@ -265,6 +265,7 @@ class TestElement {
   }
   remove() { this.parent.children.splice(this.parent.children.indexOf(this), 1); this.parent = null; }
   focus() { document.activeElement = this; }
+  setCustomValidity(message) { this.validationMessage = message; }
   removeAttribute(name) { delete this[name]; }
   addEventListener(name, fn) { this.events[name] = fn; }
   *descendants() {
@@ -274,6 +275,16 @@ class TestElement {
       else yield* child.descendants();
     }
   }
+}
+
+function pageNodes() {
+  const nodes = Object.fromEntries(['scan-form', 'repo', 'ignore', 'exclusion-preview', 'self-scan',
+    'scan', 'quota', 'progress', 'results', 'status'].map(id => [id, new TestElement(id)]));
+  globalThis.document = {
+    getElementById: id => nodes[id], createElement: tag => new TestElement(tag),
+    querySelectorAll: selector => selector === 'button, input, textarea' ? [nodes.repo, nodes.ignore, nodes.scan] : []
+  };
+  return nodes;
 }
 
 test('report treats hostile labels, filenames, Unicode evidence and decoded text as inert text', async t => {
@@ -363,25 +374,48 @@ test('Pages entry point sets restrictive policies and prefill consumes no quota'
   assert.ok(page.includes('<meta name="referrer" content="no-referrer">'));
   assert.doesNotMatch(page, /unsafe-eval|unsafe-inline|(?:src|action)="https?:|(?:href|src)="(?:data|javascript):/i);
   assert.ok(fs.existsSync(path.join(base, '.nojekyll')));
-  const input = {};
-  globalThis.document = { querySelectorAll: () => [], getElementById: id => id === 'repo' ? input : { addEventListener() {} } };
-  globalThis.location = { search: '?repo=example%2Fdemo' };
+  const nodes = pageNodes();
+  const input = nodes.repo;
+  const requests = t.mock.method(globalThis, 'fetch', () => assert.fail('Prefill fetched a URL'));
+  globalThis.location = { search: '?repo=example%2Fdemo&ignore=fixtures,test' };
   t.after(() => { delete globalThis.document; delete globalThis.location; });
   await import('../docs/app/page.js?test=prefill');
   assert.equal(input.value, 'example/demo');
+  assert.equal(nodes.ignore.value, 'fixtures\ntest');
+  assert.match(nodes['exclusion-preview'].textContent, /Partial scan.*"fixtures".*"test".*link set exclusions/);
+  nodes.ignore.value = './fixtures/';
+  nodes.ignore.events.input();
+  assert.match(nodes['exclusion-preview'].textContent, /link set exclusions/);
+  nodes.ignore.value = '../outside';
+  nodes.ignore.events.input();
+  assert.match(nodes.ignore.validationMessage, /relative/);
+  nodes.ignore.value = 'custom';
+  nodes.ignore.events.input();
+  assert.equal(nodes.ignore.validationMessage, '');
+  assert.doesNotMatch(nodes['exclusion-preview'].textContent, /link set/);
   globalThis.location.search = '?repo=example/demo&ref=feature%2Fone';
   await import('../docs/app/page.js?test=ref');
   assert.equal(input.value, 'example/demo?ref=feature%2Fone');
+  assert.equal(nodes.ignore.value, '');
+  nodes['self-scan'].events.click();
+  assert.equal(input.value, 'Sameedev-bit/repo-xray');
+  assert.equal(nodes.ignore.value, 'fixtures\ntest');
+  assert.doesNotMatch(nodes['exclusion-preview'].textContent, /link set/);
+  assert.equal(requests.mock.callCount(), 0);
+  for (const value of ['', '%2Fabsolute', 'a%2F%2Fb', '%2e%2e%2Fbad', '%252e%252e%252fbad',
+    'a,,b', 'a%0Ab', 'a%00b', '**%2F*.js', 'x'.repeat(4097)]) {
+    globalThis.location.search = '?repo=example/demo&ignore=' + value;
+    await import('../docs/app/page.js?invalid=' + value);
+    assert.match(nodes.ignore.validationMessage, /relative/);
+    assert.equal(nodes['exclusion-preview'].hidden, false);
+    assert.match(nodes['exclusion-preview'].textContent, /link set exclusions/);
+  }
+  assert.equal(requests.mock.callCount(), 0);
 });
 
 test('the page fetches on submit, transfers files to the module worker and shows quota, progress and errors', async t => {
-  const nodes = Object.fromEntries(['scan-form', 'repo', 'scan', 'quota', 'progress', 'results', 'status']
-    .map(id => [id, new TestElement(id)]));
-  globalThis.document = {
-    getElementById: id => nodes[id], createElement: tag => new TestElement(tag),
-    querySelectorAll: selector => selector === 'button, input' ? [nodes.repo, nodes.scan] : []
-  };
-  globalThis.location = { search: '?repo=example%2Fdemo' };
+  const nodes = pageNodes();
+  globalThis.location = { search: '?repo=example%2Fdemo&ignore=fixtures,missing' };
   let workers = 0, terminated = 0;
   globalThis.self = {};
   const previousWorker = globalThis.Worker;
@@ -392,10 +426,11 @@ test('the page fetches on submit, transfers files to the module worker and shows
       assert.equal(options.type, 'module');
     }
     postMessage(message, transfer) {
-      assert.equal(nodes.status.textContent, '1 of 1 files fetched · Checking patterns…');
-      assert.equal(nodes.progress.value, 1);
+      const total = message.entries.length;
+      assert.equal(nodes.status.textContent, total + ' of ' + total + ' files fetched · Checking patterns…');
+      assert.equal(nodes.progress.value, total);
       assert.equal(nodes.repo.disabled, true);
-      assert.deepEqual(transfer, [message.entries[0].bytes.buffer]);
+      assert.deepEqual(transfer, message.entries.map(e => e.bytes.buffer));
       self.postMessage = data => this.onmessage({ data });
       self.onmessage({ data: structuredClone(message, { transfer }) });
     }
@@ -410,10 +445,14 @@ test('the page fetches on submit, transfers files to the module worker and shows
   const responses = new Map([
     [api, { private: false, default_branch: 'trunk' }],
     [api + '/commits?sha=trunk&per_page=1', [{ sha: commit, commit: { tree: { sha: tree } } }]],
-    [api + '/git/trees/' + tree + '?recursive=1', { truncated: false, tree: [blob(filename, note.length)] }]
+    [api + '/git/trees/' + tree + '?recursive=1', { truncated: false, tree: [blob(filename, note.length), blob('fixtures/test.md', 3)] }]
   ]);
   const requests = t.mock.method(globalThis, 'fetch', async url => {
     if (responses.has(url)) return new Response(JSON.stringify(responses.get(url)), { headers: { 'x-ratelimit-remaining': '30' } });
+    if (url.endsWith('/fixtures/test.md')) {
+      assert.equal(nodes.ignore.value, '', 'Excluded file was requested');
+      return new Response('\u202E');
+    }
     assert.equal(url, 'https://raw.githubusercontent.com/example/demo/' + commit + '/' + filename);
     return new Response(note);
   });
@@ -429,7 +468,22 @@ test('the page fetches on submit, transfers files to the module worker and shows
   assert.equal(terminated, 1);
   assert.match(nodes.quota.textContent, /30 of 60/);
   assert.match(nodes.results.textContent, /trunk/);
-  assert.equal(nodes.status.textContent, 'Scan complete · CLEAN · 100/100');
+  assert.equal(nodes.status.textContent, 'Partial scan · CLEAN · 100/100');
+  assert.match(nodes.results.textContent, /Caller exclusions \(2 paths\).*"fixtures".*"missing".*Repository ignore settings have no effect.*link set exclusions/);
+  assert.match(nodes.results.textContent, /1 file not scanned.*fixtures\/test.md/);
+  assert.match(nodes.results.textContent, /Partial · CLEAN/);
+  let rescan;
+  nodes['scan-form'].requestSubmit = () => { rescan = submit(); };
+  nodes.repo.value = 'example/changed';
+  const clear = [...nodes.results.descendants()].find(n => n.tag === 'button' && n.textContent === 'Clear exclusions and rescan');
+  clear.events.click();
+  await rescan;
+  assert.equal(nodes.repo.value, 'example/demo');
+  assert.equal(nodes.ignore.value, '');
+  assert.equal(nodes['exclusion-preview'].hidden, true);
+  assert.doesNotMatch(nodes.results.textContent, /Partial · |Caller exclusions|link set/);
+  assert.match(nodes.results.textContent, /invisible-unicode/);
+  assert.equal(requests.mock.callCount(), 9);
   for (const status of [403, 429]) {
     requests.mock.mockImplementation(async () => new Response(null, { status, headers: {
       'x-ratelimit-limit': '60', 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1800000000' } }));
@@ -440,6 +494,126 @@ test('the page fetches on submit, transfers files to the module worker and shows
     assert.equal(nodes.results.textContent, '');
     assert.equal(nodes.repo.disabled, false);
     assert.equal(nodes.progress.hidden, true);
-    assert.equal(workers, 1);
+    assert.equal(workers, 2);
   }
+});
+
+async function scanMockTree(files, options = {}, folder = '') {
+  const raw = 'https://raw.githubusercontent.com/example/demo/' + commit + '/';
+  const listing = Array.from(files, ([name, bytes]) => blob(name, bytes.length));
+  if (folder) listing.push(dir(folder));
+  const fetched = [];
+  const { scanRepository } = await github();
+  const result = await scanRepository('example/demo/tree/' + commit + (folder ? '/' + folder : ''), {
+    scan: browser().scanFiles, ...options, fetcher: async url => {
+      if (url === api + '/git/commits/' + commit) return json({ sha: commit, tree: { sha: tree } });
+      if (url === api + '/git/trees/' + tree + '?recursive=1') return json({ truncated: false, tree: listing });
+      assert.ok(url.startsWith(raw));
+      const name = decodeURIComponent(url.slice(raw.length));
+      assert.ok(files.has(name), name);
+      fetched.push(name);
+      return new Response(files.get(name));
+    }
+  });
+  return { result, fetched };
+}
+
+test('CLI and browser share path validation before walking or fetching', async t => {
+  const { exclusions } = browser();
+  const { scanRepository } = await github();
+  const args = ['./fixtures/', 'test\\unit', 'test/unit', 'file name.txt', 'a/./b'];
+  const normalized = ['fixtures', 'test/unit', 'file name.txt', 'a/b'];
+  const skip = exclusions(args);
+  assert.deepEqual(Array.from(skip.paths), normalized);
+  const r = cli(t, ['fixtures/clean-repo', '--json', ...args.flatMap(p => ['--ignore', p])]);
+  assert.equal(r.status, 0);
+  assert.deepEqual(JSON.parse(r.stdout).excluded, normalized);
+  assert.equal(skip.matches('fixtures/readme'), true);
+  assert.equal(skip.matches('fixtures-old/readme'), false);
+  const fetcher = () => assert.fail('Invalid exclusions must fail before fetch');
+  const maxPath = Array(16).fill('x'.repeat(255)).join('/') + '/';
+  assert.equal(exclusions([maxPath]).paths[0], maxPath.slice(0, -1));
+  assert.equal(exclusions(['a%20b']).matches('a b'), false);
+  for (const value of ['', '.', '/', '../x', 'x/../y', 'a//b', 'a//', '/abs', 'C:/file', './D:foo', '\\\\host\\share',
+    maxPath + 'x', 'é'.repeat(128), 'a/%2e%2E/b', '%252e%252e%255cout', '%2Fhidden', '**/*.js',
+    'a?.js', '[ab]', '{a,b}', '!(keep)', '@(docs)', '!src']) {
+    const invalid = cli(t, ['fixtures/clean-repo', '--ignore', value]);
+    assert.equal(invalid.status, 2);
+    const message = invalid.stderr.trim().replace(/^repo-xray: /, '');
+    assert.match(message, /relative/);
+    assert.throws(() => exclusions([value]), { message });
+    await assert.rejects(scanRepository('example/demo', { ignore: [value], fetcher }), { message });
+  }
+  await assert.rejects(scanRepository('example/demo', { ignore: ['a\0b'], fetcher }), /relative/);
+});
+
+test('caller exclusions precede metadata and budgets and are relative to the selected folder', async t => {
+  const { renderReport } = await import('../docs/app/view.js');
+  globalThis.document = { createElement: tag => new TestElement(tag) };
+  t.after(() => { delete globalThis.document; });
+  const files = new Map(Array.from({ length: 402 }, (_, i) => ['project/skip/' + i, Buffer.alloc(0)]));
+  files.set('project/skip/.repo-xray-ignore', Buffer.alloc(0));
+  files.set('project/skip/big', Buffer.alloc(2 * 1024 * 1024 + 1));
+  files.set('project/skip/<img>\u202E', Buffer.alloc(0));
+  files.set('project/skip-too', Buffer.from('hello'));
+  files.set('other/file', Buffer.alloc(0));
+  const { result, fetched } = await scanMockTree(files, { ignore: ['skip/', 'skip/0'] }, 'project');
+  assert.equal(result.excludedFiles.length, 405);
+  assert.equal(result.omitted, 0);
+  assert.deepEqual(fetched, ['project/skip-too']);
+  assert.equal(result.report.findings.length, 0);
+  const root = new TestElement('section');
+  renderReport(root, result, { fromLink: true, clearAndRescan() {} });
+  const nodes = [...root.descendants()];
+  assert.ok(nodes.includes('405 files not scanned due to exclusions'));
+  assert.ok(root.textContent.includes('skip/<img>\\u{202E}'));
+  assert.ok(!nodes.some(n => n.tag === 'img'));
+  const missing = await scanMockTree(new Map(), { ignore: ['absent'] });
+  renderReport(root, missing.result, { clearAndRescan() {} });
+  assert.match(root.textContent, /0 files not scanned/);
+  assert.match(root.textContent, /Partial · CLEAN/);
+});
+
+test('repository suppression files cannot hide a finding in either CLI or web reports', async t => {
+  const root = scratch(t);
+  const files = new Map([['.repo-xray-ignore', Buffer.from('hidden.md')], ['hidden.md', Buffer.from('\u202E')]]);
+  for (const [name, bytes] of files) fs.writeFileSync(path.join(root, name), bytes);
+  const cliReport = JSON.parse(cli(t, [root, '--json']).stdout);
+  const { result, fetched } = await scanMockTree(files);
+  assert.deepEqual(fetched.sort(), ['.repo-xray-ignore', 'hidden.md']);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.report.findings)), cliReport.findings);
+  assert.ok(cliReport.findings.some(f => f.file === 'hidden.md' && f.ruleId === 'invisible-unicode'));
+  const marker = cliReport.findings.find(f => f.ruleId === 'repo-ignore-file');
+  assert.match(marker.message, /intentionally ignored/);
+  globalThis.document = { createElement: tag => new TestElement(tag) };
+  t.after(() => { delete globalThis.document; });
+  const report = new TestElement('section');
+  (await import('../docs/app/view.js')).renderReport(report, result);
+  assert.ok(report.textContent.includes(marker.message));
+});
+
+test('public working tree is BLOCKED in full and CLEAN with the self-scan exclusions in the browser VM', async t => {
+  // Model the public tree using working copies of release files, including pending additions.
+  const root = path.resolve(__dirname, '..');
+  const inventory = capture(scratch(t), 'git',
+    ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', '.', ':(exclude)test/.scratch-*'], { cwd: root });
+  assert.equal(inventory.status, 0, inventory.stderr);
+  const files = new Map();
+  for (const name of inventory.stdout.split('\0').filter(Boolean)) {
+    const entry = path.join(root, name);
+    if (fs.lstatSync(entry, { throwIfNoEntry: false })?.isFile()) files.set(name, fs.readFileSync(entry));
+  }
+  const full = await scanMockTree(files);
+  assert.equal(full.result.report.verdict, 'BLOCKED');
+  assert.equal(full.result.report.score, 0);
+  assert.equal(full.result.omitted, 0);
+  const { result, fetched } = await scanMockTree(files, { ignore: ['fixtures', 'test'] });
+  assert.equal(result.report.verdict, 'CLEAN');
+  assert.equal(result.report.findings.length, 0);
+  assert.equal(result.omitted, 0);
+  const excluded = [...files.keys()].filter(name => /^(fixtures|test)\//.test(name));
+  assert.deepEqual(result.excludedFiles.sort(), excluded.sort());
+  assert.ok(result.excludedFiles.length > 0);
+  assert.equal(fetched.length, files.size - excluded.length);
+  assert.ok(!fetched.some(name => excluded.includes(name)));
 });

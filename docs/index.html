@@ -11,7 +11,7 @@
   <script type="module" src="./app/page.js"></script>
 </head>
 <body>
-<header><div class="mast"><strong><i aria-hidden="true"></i>repo-xray</strong><span>v0.4.0</span></div></header>
+<header><div class="mast"><strong><i aria-hidden="true"></i>repo-xray</strong><span>v0.4.1</span></div></header>
 <main>
   <section class="scanner" aria-labelledby="title">
     <div class="film">
@@ -22,13 +22,20 @@
     <div class="controls">
       <form id="scan-form">
         <label for="repo">Public GitHub repository</label>
-        <div class="input-row"><input id="repo" type="text" required maxlength="2048" placeholder="github.com/owner/repo" autocomplete="off" autocapitalize="none" spellcheck="false"><button id="scan" type="submit">Scan <span aria-hidden="true">→</span></button></div>
+        <input id="repo" type="text" required maxlength="2048" placeholder="github.com/owner/repo" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <label for="ignore">Exclude paths <small>(optional)</small></label>
+        <small id="path-help">Enter one relative file or directory per line.</small>
+        <textarea id="ignore" rows="2" aria-describedby="path-help" autocomplete="off" autocapitalize="none" spellcheck="false"></textarea>
+        <p id="exclusion-preview" class="exclusions" aria-live="polite" hidden></p>
+        <button id="scan" type="submit">Scan <span aria-hidden="true">→</span></button>
       </form>
       <div class="examples"><span>Try an example</span>
         <button type="button" data-folder="invisible-ink">Invisible ink</button>
         <button type="button" data-folder="sealed-setup">Sealed setup</button>
         <button type="button" data-folder="startup-hook-script">Startup hook</button>
+        <button type="button" id="self-scan" aria-describedby="self-help">Self-scan repo-xray</button>
       </div>
+      <small id="self-help">The self-scan excludes fixtures/ and test/, which contain deliberately unsafe test cases.</small>
       <noscript>Enable JavaScript to run the scanner in this browser.</noscript>
       <p id="status" role="status"></p>
       <progress id="progress" aria-label="Files fetched" hidden></progress>
