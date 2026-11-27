@@ -3,6 +3,8 @@
 repo-xray is an offline, static scanner that checks a repository for traps aimed at AI coding agents
 (Claude Code, Codex, Cursor, Copilot, Gemini CLI...) BEFORE an agent opens it.
 
+The Pages client reads a public Git tree and raw file contents into the same scanner core. The CLI and automatic workspace hooks retain their offline local-path behavior.
+
 ## Hard rules
 - Static analysis only. NEVER execute, require(), import, eval, or spawn anything from the scanned repo.
   The only child process allowed is `git clone --depth 1 --no-tags` for GitHub URLs, with
@@ -17,6 +19,9 @@ repo-xray is an offline, static scanner that checks a repository for traps aimed
 ## Layout and ownership (sections; one agent builds all)
 ```
 bin/repo-xray.js            CLI entry (shebang)                         [CLI]
+docs/index.html, docs/app/  static browser scanner (GitHub Pages)
+scripts/build-web.js        offline browser bundle generator
+src/core.js                 filesystem-free scanFiles(entries, options)
 src/index.js                scan(target, opts) -> Report  (public API)  [ENGINE]
 src/walk.js                 file walker (ignores, size limit, symlinks) [ENGINE]
 src/rules/*.js              content rules                               [ENGINE]
@@ -45,7 +50,7 @@ module.exports = {
   check: (file, ctx) => Finding[]       // file = { relPath, absPath, text, size }
 };
 ```
-Rules must be pure (no fs writes, no exec). Engine loads all modules from both folders.
+Rules must be pure (no fs writes, no exec). The local adapter discovers trusted modules in both folders. The web build checks that the in-memory core includes each shipped module. Local files include `absPath`. Browser files have only a repository-relative path.
 
 ## Finding JSON schema
 ```json
@@ -65,7 +70,7 @@ Rules must be pure (no fs writes, no exec). Engine loads all modules from both f
 ## Report schema (scan() result)
 ```json
 {
-  "tool": "repo-xray", "version": "0.3.0",
+  "tool": "repo-xray", "version": "0.4.0",
   "target": "<path or url as given>", "root": "<display root, never an absolute home path>",
   "scannedAt": "ISO-8601", "filesScanned": 123, "durationMs": 45,
   "score": 0-100, "verdict": "CLEAN | WARN | BLOCKED",

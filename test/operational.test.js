@@ -70,6 +70,54 @@ test('size boundary, sparse oversized input and binary recognition', t => {
     ['be.txt', 'invisible-unicode', 'high'], ['large.bin', 'oversized-file', 'info']
   ]);
 });
+test('an unreadable regular suppression file still contributes its v0.3 hook finding', t => {
+  const dir = scratch(t);
+  const name = '.repo-xray-ignore';
+  put(dir, name, 'example');
+  const open = fs.openSync;
+  t.mock.method(fs, 'openSync', function(filename, ...args) {
+    if (filename === path.join(dir, name)) throw Error('Unreadable file');
+    return open.call(this, filename, ...args);
+  });
+  const budget = { remaining: 10, partial: false };
+  const report = scan(dir, { budget });
+  assert.equal(budget.partial, true);
+  assert.equal(report.verdict, 'WARN');
+  assert.deepEqual(report.findings.map(f => [f.file, f.ruleId]), [[name, 'repo-ignore-file']]);
+});
+
+test('the shared decoder preserves UTF-16LE evidence as read by the v0.3 CLI', t => {
+  const dir = scratch(t);
+  const text = 'header\n\uD800\u202E\uDC00';
+  // Preserve unmatched code units and discard the final incomplete byte.
+  fs.writeFileSync(path.join(dir, 'example.txt'), Buffer.concat([Buffer.from('\uFEFF' + text, 'utf16le'), Buffer.from([65])]));
+  const result = cli(t, [dir, '--json']);
+  const [hit] = JSON.parse(result.stdout).findings;
+  assert.equal(hit.evidence, '\uD800\\u{202E}\uDC00');
+  assert.equal(hit.line, 2);
+  assert.equal(hit.column, 2);
+});
+
+test('local scans discover installed rules and preserve their path, options and file context', t => {
+  const install = scratch(t), candidate = scratch(t);
+  fs.cpSync('src', path.join(install, 'src'), { recursive: true });
+  fs.copyFileSync('package.json', path.join(install, 'package.json'));
+  put(install, 'src/rules/example.js', `
+    const { finding } = require('../finding');
+    module.exports = {
+      id: 'example',
+      appliesTo: (name, opts) => name === 'note.txt' && opts.ignore.includes('skip'),
+      check(file, ctx) {
+        if (file.absPath !== require('node:path').join(ctx.root, file.relPath) || file.size !== 7) return [];
+        return [finding(file, 'example', 'other', 'info', 0, 'Example.')];
+      }
+    };
+  `);
+  put(candidate, 'note.txt', 'example');
+  const installed = require(path.join(install, 'src'));
+  assert.equal(installed.isRuleId('example'), true);
+  assert.deepEqual(installed.scan(candidate, { ignore: ['skip'] }).findings.map(f => f.ruleId), ['example']);
+});
 test('scanning never loads a repository entry point or launches lifecycle commands', t => {
   const dir = scratch(t);
   // If loaded or started, this harmless canary would create a file in this temporary fixture.

@@ -8,7 +8,7 @@ const pkg = require('../package.json');
 test('npm metadata identifies the public scoped package and the repo-xray executable', () => {
   const repo = 'https://github.com/Sameedev-bit/repo-xray';
   assert.equal(pkg.name, '@sameedev-bit/repo-xray');
-  assert.equal(pkg.version, '0.3.0');
+  assert.equal(pkg.version, '0.4.0');
   assert.equal(pkg.publishConfig.access, 'public');
   assert.notEqual(pkg.private, true);
   assert.deepEqual(pkg.repository, { type: 'git', url: 'git+' + repo + '.git' });

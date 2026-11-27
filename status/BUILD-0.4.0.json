@@ -1,0 +1,21 @@
+{
+  "agent": "BUILD-040",
+  "phase": "complete",
+  "done": [
+    "Added the static GitHub Pages scanner, shared filesystem-free core and reproducible browser bundle",
+    "Added commit-pinned downloads and line links, bounded fetches, quota and coverage reporting, fixture examples and safe evidence rendering",
+    "Updated release metadata, README, changelog and integration documentation for 0.4.0"
+  ],
+  "todo": [],
+  "tests": [
+    "node test/index.js: 94 passed, 0 failed, 0 skipped",
+    "All 11 browser fixture reports matched CLI verdict, score and findings and the expected fixture specifications",
+    "npm run self-scan: CLEAN, 100/100, zero findings (includes docs/app)",
+    "Offline npm pack: all 48 expected files, no Pages assets; temporary archive removed",
+    "Privacy sweep: no personal paths, unexpected emails or credential literals found in project files; .refs excluded",
+    "Hosted Pages and live GitHub requests unverified offline. Headless Chrome startup was blocked by sandbox socket restrictions."
+  ],
+  "updated": "2026-11-27T20:48:46.941Z",
+  "finished": true,
+  "summary": "Built v0.4.0 for Pages publishing from main/docs. Branch and tag scans use three API calls to obtain a commit pin; supplied commit SHAs use two."
+}

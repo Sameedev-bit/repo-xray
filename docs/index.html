@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com https://raw.githubusercontent.com; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>repo-xray · Public repository scanner</title>
+  <link rel="icon" type="image/png" href="./app/favicon.png">
+  <link rel="stylesheet" href="./app/page.css">
+  <script type="module" src="./app/page.js"></script>
+</head>
+<body>
+<header><div class="mast"><strong><i aria-hidden="true"></i>repo-xray</strong><span>v0.4.0</span></div></header>
+<main>
+  <section class="scanner" aria-labelledby="title">
+    <div class="film">
+      <div><h1 id="title">Scan a repository</h1>
+      <p>Inspect agent instructions, hooks and startup scripts before opening a project.</p></div>
+      <div class="scope" aria-hidden="true"><i></i></div>
+    </div>
+    <div class="controls">
+      <form id="scan-form">
+        <label for="repo">Public GitHub repository</label>
+        <div class="input-row"><input id="repo" type="text" required maxlength="2048" placeholder="github.com/owner/repo" autocomplete="off" autocapitalize="none" spellcheck="false"><button id="scan" type="submit">Scan <span aria-hidden="true">→</span></button></div>
+      </form>
+      <div class="examples"><span>Try an example</span>
+        <button type="button" data-folder="invisible-ink">Invisible ink</button>
+        <button type="button" data-folder="sealed-setup">Sealed setup</button>
+        <button type="button" data-folder="startup-hook-script">Startup hook</button>
+      </div>
+      <noscript>Enable JavaScript to run the scanner in this browser.</noscript>
+      <p id="status" role="status"></p>
+      <progress id="progress" aria-label="Files fetched" hidden></progress>
+    </div>
+  </section>
+  <section id="results" aria-label="Scan results"></section>
+  <aside aria-labelledby="limits"><h2 id="limits">Rate limits and privacy</h2>
+    <p>GitHub allows 60 anonymous API requests per hour per IP. A scan uses two API calls with a commit SHA, or three with a branch or tag. Raw file downloads do not count toward this quota.</p>
+    <p id="quota">Remaining quota and reset time appear after the first GitHub response.</p>
+    <p>The raw download budget is 400 files and 8 MiB. A partial report shows how many files exceeded that budget. If GitHub truncates the tree, use a local checkout.</p>
+    <p>Scan requests go only to GitHub and include the repository, ref and file paths. Downloaded files and reports stay in this tab’s memory. The scanner uses no analytics or persistent storage. It checks static patterns. A CLEAN result cannot guarantee a repository is safe.</p>
+  </aside>
+  <footer><a href="https://github.com/Sameedev-bit/repo-xray">Source on GitHub</a><a href="./screenshots/invisible-ink.html">Example report</a></footer>
+</main>
+</body>
+</html>

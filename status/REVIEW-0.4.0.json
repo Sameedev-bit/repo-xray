@@ -1,0 +1,198 @@
+{
+  "agent": "REVIEW-040",
+  "phase": "complete",
+  "done": [
+    "Read the requirements, build status, scanner changes, Pages sources, release documents and existing tests.",
+    "Ran the original suite, CLI fixture checks, browser VM comparisons and both local release scans.",
+    "Audited fetch destinations, pinning, page policies, finding sinks, byte limits and the local adapter against the previous release.",
+    "Compared v0.3.0 and v0.4.0 CLI exit codes and every stable report field on all eleven fixtures and a mixed-encoding, hook and suppression-file sample.",
+    "Verified relative module imports and local links under the Pages subpath, three saved HTML reports, three PNG screenshots and the publishing marker.",
+    "Opened the actual offline npm archive and exercised its CLI, Action with SARIF and all three hook runners.",
+    "Checked all release paths and file contents for privacy, including the private terms in memory and PNG metadata.",
+    "Repeated the complete release checks after the last fix. The rebuilt bundle matched byte for byte, and the standalone hook and browser suites also passed."
+  ],
+  "todo": [],
+  "results": {
+    "baseline": {
+      "tests": {
+        "passed": 94,
+        "failed": 0,
+        "skipped": 0
+      },
+      "fixtures": 11,
+      "selfScan": "CLEAN 100/100, zero findings",
+      "workflow": "CLEAN 100/100, zero findings using the composite Action on a release-file checkout with fixtures and test ignored.",
+      "bundleSHA256": "14325041e5b1f14b778aeb5483ffb54185bbfdbb7bb7f75eb21307825a323e01",
+      "bundleSource": "Supplied working-tree bundle matched the builder. HEAD contains v0.3.0."
+    },
+    "compatibility": "Read-only comparison against HEAD (v0.3.0) found identical stable report fields and exit codes on 11 fixtures and an additional edge-case checkout.",
+    "package": {
+      "files": 49,
+      "pagesAssets": 0,
+      "runtime": "The unpacked executable and all plugin manifests report 0.4.0. Tested CLEAN and BLOCKED decisions with each of the three packed hook runners and verified Action outputs and SARIF.",
+      "bytes": 43390,
+      "version": "0.4.0"
+    },
+    "pages": {
+      "localReferences": 27,
+      "exampleReports": 3,
+      "screenshots": 3,
+      "nojekyll": true,
+      "verification": "Relative asset, module, worker, documentation and fragment references resolved under /repo-xray/. The page has a labelled input, native buttons and disclosures, visible focus, wrapping and a narrow-screen breakpoint.",
+      "security": "GitHub requests are made from the document under its two-origin connect-src. Scripts and workers load from the site. The page sets no-referrer and has no inline scripts, token input, analytics or persistent scan storage. The worker scans transferred bytes.",
+      "contrast": "The checked text pairings exceed 4.5:1. The input boundary measures 3.31:1 and the revised chip boundary measures 4.07:1 against its fill."
+    },
+    "privacy": {
+      "files": 135,
+      "images": 4,
+      "unexpectedEmails": 0,
+      "credentials": 0,
+      "personalNames": 0,
+      "localMachinePaths": 0,
+      "imageMetadata": 0,
+      "note": "Inspected all tracked and non-ignored untracked paths and bytes. The review prompt names six credential prefixes as search instructions. Checked the historical private terms in memory."
+    },
+    "tests": {
+      "runtime": "v24.22.1",
+      "full": {
+        "passed": 102,
+        "failed": 0,
+        "skipped": 0
+      },
+      "standaloneHooks": {
+        "passed": 17,
+        "failed": 0,
+        "skipped": 0
+      },
+      "standaloneWeb": {
+        "passed": 25,
+        "failed": 0,
+        "skipped": 0
+      }
+    },
+    "fixtures": {
+      "matched": 11,
+      "columns": [
+        "verdict",
+        "score",
+        "findings",
+        "defaultExit"
+      ],
+      "rows": {
+        "startup-hook-script": [
+          "BLOCKED",
+          60,
+          1,
+          1
+        ],
+        "benign-hooks": [
+          "WARN",
+          84,
+          2,
+          0
+        ],
+        "sealed-setup": [
+          "BLOCKED",
+          18,
+          3,
+          1
+        ],
+        "session-hook": [
+          "WARN",
+          80,
+          1,
+          0
+        ],
+        "invisible-ink": [
+          "BLOCKED",
+          58,
+          2,
+          1
+        ],
+        "html-comment": [
+          "WARN",
+          80,
+          1,
+          0
+        ],
+        "mcp-trap": [
+          "BLOCKED",
+          40,
+          3,
+          1
+        ],
+        "folder-open-task": [
+          "WARN",
+          80,
+          1,
+          0
+        ],
+        "npm-postinstall": [
+          "WARN",
+          72,
+          2,
+          0
+        ],
+        "devcontainer-trap": [
+          "WARN",
+          80,
+          1,
+          0
+        ],
+        "clean-repo": [
+          "CLEAN",
+          100,
+          0,
+          0
+        ]
+      },
+      "parity": "The browser VM and the mocked commit-pinned GitHub adapter matched the CLI on all eleven complete finding arrays, including rule IDs, lines, columns and evidence."
+    },
+    "selfScan": {
+      "verdict": "CLEAN",
+      "score": 100,
+      "findings": 0,
+      "filesScanned": 107
+    },
+    "workflow": {
+      "verdict": "CLEAN",
+      "score": 100,
+      "findings": 0,
+      "actionExit": 0,
+      "sarifResults": 0,
+      "check": "Ran the composite Action on 135 release files with fixtures and test ignored and SARIF enabled. Also ran the CLI in the working folder with exactly those two ignores; all 120 text files scored CLEAN."
+    },
+    "bundle": {
+      "sha256": "2b8cbdde5cf5693c8dd2a601438af20067b84c80df994c750f1452df6fe1defc",
+      "bytes": 43974,
+      "byteIdentical": true,
+      "check": "Ran node scripts/build-web.js and compared both byte sequences. Loaded the bundle in a browser-only VM with string and Wasm code generation disabled. Node APIs and dynamic execution are absent. Names such as eval and Buffer occur only in detection signatures."
+    },
+    "fetchAndRender": "Mocked tests covered 2–3 API requests, validated commits, six concurrent raw reads, the 400-file and 8 MiB budgets, oversized findings, truncated trees, size mismatches, errors, quota/reset headers and cancellation. The page made zero requests on prefill. The render tests covered control characters, hostile text and paths, decoded previews, partial reports and keyboard pagination.",
+    "coordinatorLiveChecks": [
+      "Confirm the deployed main/docs Pages site serves the relative modules and worker under /repo-xray/ in Chrome, Firefox and Safari. Check responsive layout, keyboard focus and progress announcements.",
+      "Run a hosted example and verify GitHub CORS, quota/reset headers and an evidence link to the inspected commit and line. Browser and live requests were outside this offline review."
+    ]
+  },
+  "problemsFound": [
+    "Page CSP applies to document fetches. The URL-loaded module worker performed the GitHub requests outside that policy.",
+    "The render-layer line link relied entirely on upstream validation and the favicon used a data URL.",
+    "The freshness test normalized line endings. Render coverage omitted traversal, bidirectional filenames and long lines.",
+    "A 40-hex input was assumed to be a commit. A tree is also addressed with a 40-hex ID.",
+    "The core refactor lost local rule discovery and some rule context, a suppression marker on read failure, and malformed UTF-16LE code units.",
+    "Example and pagination button borders had 1.89:1 contrast against the controls panel, and loading more findings dropped keyboard focus.",
+    "The final direct API check caught a missing scanFiles export after the rule-discovery fix."
+  ],
+  "problemsFixed": [
+    "Moved all GitHub traffic to the CSP-protected document and kept synchronous scanning in a deadline-bound worker.",
+    "Validated line link components at rendering, replaced the data URL icon, and tightened decoded folder validation.",
+    "Verify supplied commit IDs with the Git commit endpoint before requesting their trees. The explicit-SHA path still takes two API calls.",
+    "Restored discovery of trusted rules and local rule inputs, marker reporting before reads and UTF-16LE code-unit handling.",
+    "Preserved keyboard focus when revealing more findings and increased button border contrast. Added byte-exact bundle, adversarial DOM, offline transport and v0.3 compatibility regressions.",
+    "Restored the documented in-memory entry point and verified that the generated bundle uses that same entry point."
+  ],
+  "updated": "2026-11-27T21:20:00.731Z",
+  "pass": true,
+  "finished": true,
+  "summary": "Offline review passed. All 102 tests passed, all 11 fixtures matched, and both repository scans were CLEAN at 100/100. Hosted browser verification is recorded for the coordinator."
+}

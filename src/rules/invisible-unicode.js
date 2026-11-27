@@ -30,7 +30,7 @@ module.exports = {
           const cp = ch.codePointAt(0);
           return cp >= 0xe0100 ? cp - 0xe0100 + 16 : cp - base;
         });
-        const hidden = Buffer.from(bytes).toString('utf8');
+        const hidden = new TextDecoder('utf-8', { ignoreBOM: true }).decode(Uint8Array.from(bytes));
         // The three RGI subdivision flags use a black flag plus a short tag sequence.
         if (base === 0xe0000 && /^gb(?:eng|sct|wls)\x7f$/.test(hidden) &&
           file.text.slice(Math.max(0, match.index - 2), match.index) === '\u{1f3f4}') continue;

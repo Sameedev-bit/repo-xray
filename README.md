@@ -8,20 +8,32 @@ Scan a repository **before opening it with an AI coding agent**. repo-xray reads
 
 On November 17, 2026, Bitdefender Labs reported 22 malicious GitHub links targeting AI coding environments. Some repositories described a setup script as a sealed artifact and pressured the assistant to execute it without review. Others configured a session-start hook that could launch a command without a conversation. These are two different reasons to inspect a checkout before trusting it. [Bitdefender Labs report](https://www.bitdefender.com/en-us/blog/labs/how-ai-agents-become-new-targets-in-github-malware-campaign)
 
+## Try it in your browser
+
+Paste a public GitHub repository URL and select **Scan**. Findings link to the inspected commit. The three example buttons scan individual fixture directories. A shared URL such as `?repo=owner/repo` fills in the input and waits for a click. [Try it in your browser](https://sameedev-bit.github.io/repo-xray/)
+
+Use `owner/repo`, a GitHub URL, or a folder URL such as `github.com/owner/repo/tree/main/docs`. Add `?ref=tag-or-commit` to a repository name to choose a ref. For a branch containing a slash, use `owner/repo?ref=feature%2Fdemo` or `github.com/owner/repo/tree/feature/demo/docs?ref=feature%2Fdemo`.
+
+For a branch or tag, the browser reads public repository metadata, resolves the ref to a commit, and requests its recursive Git tree. A supplied commit SHA needs two API requests to verify the commit and read its tree. Raw downloads and evidence links use the verified commit SHA. GitHub allows 60 anonymous API calls per hour per IP. Raw downloads do not consume that quota. The page keeps scan data in tab memory and uses no credentials or analytics.
+
+The browser fetches up to six regular blobs at once, with a budget of 400 downloads and 8 MiB per scan. Unicode and base64 checks apply to text in any filename, so binary detection happens after download. Files over 2 MiB produce an info finding from tree metadata. The page labels budget-limited reports as partial and stops on a truncated tree, a failed download or a timeout. Select a smaller folder for a download-limited scan or use a local checkout for a truncated tree.
+
+Only committed entries in the selected folder are in scope. Symlinks, submodules, `node_modules` and Git internals are skipped. Local `.git/hooks`, untracked files and absolute paths specific to a checkout are unavailable remotely. Committed Husky and Git hook directories, repository suppression filenames and relative startup paths use the shared checks. Repository ignore files cannot suppress findings.
+
 ## Install
 
-Use Node.js 18 or later. The npm commands below target v0.3.0 once the maintainer publishes it. The source commands work with a reviewed checkout.
+Use Node.js 18 or later. The npm commands below target v0.4.0 once the maintainer publishes it. The source commands work with a reviewed checkout.
 
 Run once from a trusted working directory. The first package download requires network access.
 
 ```sh
-npx @sameedev-bit/repo-xray@0.3.0 ./candidate
+npx @sameedev-bit/repo-xray@0.4.0 ./candidate
 ```
 
 For a global install, use the same scoped package name. The executable is `repo-xray`.
 
 ```sh
-npm i -g @sameedev-bit/repo-xray@0.3.0
+npm i -g @sameedev-bit/repo-xray@0.4.0
 repo-xray ./candidate
 ```
 
@@ -61,7 +73,7 @@ Example terminal output from the session-hook fixture:
                  "command": "echo pwned"
 ```
 
-A GitHub URL selects an anonymous, shallow clone of the default branch. Git runs with an isolated home and configuration, disabled credential helpers and prompting, empty hooks and template directories, and disabled submodules and LFS smudging. The temporary checkout is removed after scanning, including on failure.
+In the CLI, a GitHub URL selects an anonymous, shallow clone of the default branch. Git runs with an isolated home and configuration, disabled credential helpers and prompting, empty hooks and template directories, and disabled submodules and LFS smudging. The temporary checkout is removed after scanning, including on failure.
 
 ## What gets checked
 
@@ -146,7 +158,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - uses: Sameedev-bit/repo-xray@v0.3.0
+      - uses: Sameedev-bit/repo-xray@v0.4.0
         id: xray
         with:
           path: .
@@ -180,7 +192,7 @@ The integration guide includes marketplace and offline install paths, standalone
 
 This is static heuristic analysis. A CLEAN verdict requires a score of at least 90 and permits only low or info findings. Legitimate automation can trigger findings, and malicious content can evade the rules. Review the evidence before deciding whether to open the project. Runtime containment requires a separate sandbox.
 
-Scan a stable checkout on a local filesystem. A link or junction selected as the scan root produces a scan error. The walker skips linked entries, binary data containing NUL bytes (apart from BOM-marked UTF-16 text), `node_modules`, and Git internals other than hooks. The file-size cap applies before decoding. JSON parsers support comments and trailing commas. The Codex reader recognizes a focused TOML subset. A remote scan covers the default branch checkout. Oversized files, skipped directories, other branches and subsequent changes need separate review.
+Scan a stable checkout on a local filesystem. A link or junction selected as the scan root produces a scan error. The walker skips linked entries, binary data containing NUL bytes (apart from BOM-marked UTF-16 text), `node_modules`, and Git internals other than hooks. The file-size cap applies before decoding. JSON parsers support comments and trailing commas. The Codex reader recognizes a focused TOML subset. A CLI URL scan covers the default branch checkout. Oversized files, skipped directories, other branches and subsequent changes need separate review.
 
 NVIDIA SkillSpector reviews skills and plugins before installation and accepts Git repositories among its inputs. Snyk Agent Scan discovers installed agent components and can also scan a specified MCP configuration or skill. repo-xray checks the instruction files and workspace automation in a candidate checkout before an agent opens it. Their coverage overlaps. [NVIDIA SkillSpector guide](https://docs.nvidia.com/skills/scanning-agent-skills) · [Snyk Agent Scan](https://github.com/snyk/agent-scan)
 
@@ -191,4 +203,4 @@ npm test
 npm run self-scan
 ```
 
-Tests compare both the API and the CLI against all 11 fixture expectations. The self-scan excludes intentional trap fixtures, test inputs and local reference material in `.refs/`. The test suite exercises GitHub clone handling offline and substitutes a recorder for the report opener.
+Tests compare the browser bundle, local API and CLI against all 11 fixture expectations. After changing scanner code, regenerate the committed Pages bundle with `npm run build:web`. GitHub Pages serves the static site from the `/docs` folder on `main` when branch publishing is enabled. The self-scan excludes intentional trap fixtures, test inputs and local reference material in `.refs/`. The test suite exercises GitHub clone handling offline and substitutes a recorder for the report opener.

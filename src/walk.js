@@ -2,12 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const LIMIT = 2 * 1024 * 1024;
-const ignoreMarker = /^(?:\.?repo[-_.]?xray[-_.]?(?:ignore|allowlist)(?:\..*)?|\.repo[-_.]?xray(?:rc|\.ya?ml|\.json|\.toml)|(?:ignore|allowlist)(?:\..*)?)$/i;
-function isMarker(rel) {
-  const name = path.posix.basename(rel);
-  return ignoreMarker.test(name) && (/repo[-_.]?xray/i.test(name) || /(?:^|\/)\.repo-xray\//i.test(rel));
-}
+const { LIMIT, isMarker } = require('./files');
 function prefix(value) {
   const input = value.replace(/\\/g, '/');
   const p = path.posix.normalize(input).replace(/\/$/, '');
@@ -24,6 +19,13 @@ function localDirectory(target) {
   const directory = fs.realpathSync(requested);
   if (/^[\\/]{2}/.test(directory)) throw Error('Target must resolve to a local directory');
   return directory;
+}
+
+function localContext(directory) {
+  return { root: directory, isLocalAbsolute(candidate) {
+    const rel = path.relative(directory, candidate);
+    return !!rel && rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel);
+  } };
 }
 
 // Hook walks also cap directory enumeration, including a single very wide directory.
@@ -95,11 +97,7 @@ function* walk(root, ignores = [], budget, metadataOnly = false) {
       }
       if (used !== size) throw Error('File changed during scan');
       const bytes = buffer.subarray(0, used);
-      let text;
-      if (bytes[0] === 255 && bytes[1] === 254) text = bytes.subarray(2).toString('utf16le');
-      else if (bytes[0] === 254 && bytes[1] === 255) text = new TextDecoder('utf-16be').decode(bytes);
-      else if (!bytes.includes(0)) text = bytes.toString('utf8');
-      if (text !== undefined) yield { relPath, absPath, size, text };
+      yield { relPath, absPath, size, bytes };
     } finally { fs.closeSync(fd); }
   }
   function* visit(dir, parent) {
@@ -117,4 +115,4 @@ function* walk(root, ignores = [], budget, metadataOnly = false) {
   yield* visit(root, '');
 }
 
-module.exports = { walk, prefix, localDirectory };
+module.exports = { walk, prefix, localDirectory, localContext };

@@ -1,6 +1,8 @@
 # Automatic workspace scans
 
-Install one integration per agent on the machine where its hooks run. Each needs Node.js 18+ and a trusted launcher environment, including PATH and any Node startup options. Plugin installs include the scanner. The standalone examples use a trusted global installation of `@sameedev-bit/repo-xray` v0.3.0 once published. For an offline source install, replace `repo-xray` in a hook command with `node` and the quoted absolute path to a reviewed checkout's `bin/repo-xray.js`. Keep the executable outside the workspace being evaluated. Run one-off `npx` commands from a trusted directory where npm can resolve the intended package.
+For a one-off inspection before installing a hook, paste a public GitHub URL into the browser scanner. It reads the selected commit without opening a workspace. [Try it in your browser](https://sameedev-bit.github.io/repo-xray/)
+
+Install one integration per agent on the machine where its hooks run. Each needs Node.js 18+ and a trusted launcher environment, including PATH and any Node startup options. Plugin installs include the scanner. The standalone examples use a trusted global installation of `@sameedev-bit/repo-xray` v0.4.0 once published. For an offline source install, replace `repo-xray` in a hook command with `node` and the quoted absolute path to a reviewed checkout's `bin/repo-xray.js`. Keep the executable outside the workspace being evaluated. Run one-off `npx` commands from a trusted directory where npm can resolve the intended package.
 
 | Scan result | At session start | Before shell or MCP execution |
 | --- | --- | --- |
@@ -36,7 +38,7 @@ For an offline source, run `codex plugin marketplace add ./repo-xray` from the c
 
 ### Standalone user hook
 
-Install the released CLI from a trusted terminal with `npm install --global @sameedev-bit/repo-xray@0.3.0`, or use the source checkout command described above. Merge these event entries into `$CODEX_HOME/hooks.json` (normally `~/.codex/hooks.json`). Keep existing handlers. Use a trusted absolute executable path if the host PATH can include workspace programs.
+Install the released CLI from a trusted terminal with `npm install --global @sameedev-bit/repo-xray@0.4.0`, or use the source checkout command described above. Merge these event entries into `$CODEX_HOME/hooks.json` (normally `~/.codex/hooks.json`). Keep existing handlers. Use a trusted absolute executable path if the host PATH can include workspace programs.
 
 ```json
 {

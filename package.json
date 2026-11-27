@@ -1,6 +1,6 @@
 {
   "name": "@sameedev-bit/repo-xray",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Offline static checks for repository traps aimed at AI coding agents",
   "license": "MIT",
   "main": "src/index.js",
@@ -25,6 +25,7 @@
   },
   "scripts": {
     "test": "node test/index.js",
+    "build:web": "node scripts/build-web.js",
     "self-scan": "node bin/repo-xray.js . --ignore fixtures --ignore test --ignore .refs"
   },
   "author": "Repo X-ray",

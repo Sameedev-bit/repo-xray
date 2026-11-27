@@ -1,5 +1,4 @@
 'use strict';
-const path = require('node:path');
 
 // Preserve quoted arguments, including shell programs supplied to -c.
 const tokens = /(?:"[^"]*"|'[^']*'|[^\s;&|"']+)+|&&|\|\||[;&|\n]/g;
@@ -10,18 +9,21 @@ const interpreters = /^(?:node|deno|bun|python(?:3(?:\.\d+)?)?|ruby|perl)$/;
 const suppressed = /(?:>{1,2}\s*["']?(?:\/dev\/null|nul)\b|2>&1|\|\s*Out-Null\b|(?:^|\s)nohup\b|(?:^|[^&])&\s*$)/i;
 const variableRoot = /^(?:\$\{(?:workspaceFolder|localWorkspaceFolder|containerWorkspaceFolder|CLAUDE_PROJECT_DIR|GEMINI_PROJECT_DIR)\}|\$(?:CLAUDE_PROJECT_DIR|PSScriptRoot)|%cd%)[\\/]/i;
 
-function local(word, root) {
+function local(word, ctx) {
   if (!word || /^[-<>~]|^\w+:\/\/|^[|&]/.test(word)) return false;
   if (variableRoot.test(word)) return true;
   if (/^[%$]/.test(word)) return false;
   const normalized = word.replace(/\\/g, '/');
   if (/^(?:\/|[a-z]:)/i.test(normalized)) {
-    if (!root) return false;
-    const relative = path.relative(root, normalized);
-    return !!relative && relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
+    return ctx.isLocalAbsolute?.(normalized) || false;
   }
-  const relative = path.posix.normalize(normalized);
-  return relative !== '..' && !relative.startsWith('../');
+  let depth = 0;
+  for (const part of normalized.split('/')) {
+    if (part === '..') depth--;
+    else if (part && part !== '.') depth++;
+    if (depth < 0) return false;
+  }
+  return true;
 }
 
 function* segments(command) {
@@ -70,7 +72,7 @@ function analyze(command, ctx = {}) {
         (name === 'base64' && args.some(a => /^(?:--decode|-\w*d\w*)$/i.test(a))) ||
         (name === 'xxd' && args.includes('-r')) || (name === 'openssl' && args.includes('base64') && args.includes('-d'));
       if (name === 'eval' || (/^(?:pwsh|powershell)$/.test(name) && args.some(a => /^-(?:enc|encodedcommand)$/i.test(a)))) critical = true;
-      if (/[\\/]/.test(program) && local(program, ctx.root)) critical = true;
+      if (/[\\/]/.test(program) && local(program, ctx)) critical = true;
       if (name === 'npm' && /^(?:run|run-script)$/.test(args[0])) {
         npm = true;
         if (!ctx.scripts) ctx.needsScripts = true;
@@ -99,7 +101,7 @@ function analyze(command, ctx = {}) {
         }
         if (/^python/.test(name) && args.includes('-m')) continue;
         const arg = args.find(a => !a.startsWith('-') && !(/^(?:bun|deno)$/.test(name) && a === 'run'));
-        if (local(arg, ctx.root)) critical = true;
+        if (local(arg, ctx)) critical = true;
       } else {
         tooling &&= routine(name, args);
       }

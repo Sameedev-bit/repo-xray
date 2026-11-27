@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Added a client-side GitHub Pages scanner for public repositories, with commit-pinned evidence links, three fixture examples and visible API quota.
+- Shared file decoding, rules and scoring between the CLI and the browser. Browser scans bound downloads, report coverage limits and render repository text as inert evidence.
+- Added offline fetch, report rendering, bundle freshness and browser-to-CLI fixture parity tests.
+
 ## 0.3.0
 
 - Added Claude Code, Codex and Cursor plugins plus standalone user hook configurations. Session hooks report scan findings and pre-execution hooks can deny shell and MCP calls.
