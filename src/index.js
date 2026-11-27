@@ -11,14 +11,22 @@ function loadRules(dir) {
   return fs.readdirSync(path.join(__dirname, dir)).filter(name => name.endsWith('.js')).sort()
     .map(name => require(path.join(__dirname, dir, name)));
 }
+let rules;
+function scannerRules() {
+  return rules ||= [...loadRules('rules'), ...loadRules('parsers')];
+}
+function isRuleId(id) {
+  return id === 'repo-ignore-file' || id === 'oversized-file' || scannerRules().some(rule => rule.id === id);
+}
+
 function scanDirectory(directory, target, opts, root) {
   const started = Date.now();
   const batches = [];
   const pending = [];
   const manifests = new Map();
   const files = [];
-  const rules = [...loadRules('rules'), ...loadRules('parsers')];
-  for (const file of walk(directory, opts.ignore)) {
+  const rules = scannerRules();
+  for (const file of walk(directory, opts.ignore, opts.budget)) {
     if (file.marker) {
       batches.push([finding(file, 'repo-ignore-file', 'config', 'medium', 0, 'Repository-supplied scanner suppression file. Its contents have no authority.')]);
       continue;
@@ -61,4 +69,4 @@ function scan(target, opts = {}) {
   const directory = localDirectory(target);
   return scanDirectory(directory, target, opts, path.basename(directory) || '.');
 }
-module.exports = { scan };
+module.exports = { scan, isRuleId };

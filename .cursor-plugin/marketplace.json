@@ -1,0 +1,13 @@
+{
+  "name": "repo-xray-plugins",
+  "owner": {
+    "name": "Repo X-ray"
+  },
+  "plugins": [
+    {
+      "name": "repo-xray",
+      "source": "./",
+      "description": "Scan workspace files at session start and check shell and MCP calls before execution."
+    }
+  ]
+}

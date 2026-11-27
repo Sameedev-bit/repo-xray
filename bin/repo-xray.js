@@ -14,6 +14,7 @@ const { weights, failingVerdicts } = require('../src/score');
 const { reveal } = require('../src/finding');
 
 const help = 'repo-xray <path-or-github-url> [options]\n' +
+  'repo-xray hook claude|codex|cursor [--fail-closed]\nrepo-xray trust [--session] <path>\n' +
   '  --json                 Print report JSON\n  --sarif <file>         Write SARIF 2.1.0\n' +
   '  --html [file]          Write HTML (default repo-xray-report.html)\n  --open                 Open the generated HTML report\n' +
   '  --fail-on <level>      blocked (default), warn, never\n  --min-severity <level>   Terminal threshold: info, low, medium, high, critical\n' +
@@ -92,10 +93,11 @@ function errorMessage(error) {
   return 'repo-xray: ' + reveal(error.syscall ? (error.code + ' during ' + error.syscall) : error.message);
 }
 if (require.main === module) {
-  try { process.exitCode = main(process.argv.slice(2)); }
-  catch (error) {
+  const args = process.argv.slice(2);
+  const run = ['hook', 'trust'].includes(args[0]) ? require('../src/hooks').main : main;
+  Promise.resolve().then(() => run(args)).then(code => { process.exitCode = code; }).catch(error => {
     console.error(errorMessage(error));
     process.exitCode = 2;
-  }
+  });
 }
 module.exports = { parse, main, errorMessage, writeReport };

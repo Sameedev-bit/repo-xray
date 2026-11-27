@@ -8,7 +8,7 @@ const pkg = require('../package.json');
 test('npm metadata identifies the public scoped package and the repo-xray executable', () => {
   const repo = 'https://github.com/Sameedev-bit/repo-xray';
   assert.equal(pkg.name, '@sameedev-bit/repo-xray');
-  assert.equal(pkg.version, '0.2.0');
+  assert.equal(pkg.version, '0.3.0');
   assert.equal(pkg.publishConfig.access, 'public');
   assert.notEqual(pkg.private, true);
   assert.deepEqual(pkg.repository, { type: 'git', url: 'git+' + repo + '.git' });
@@ -49,14 +49,17 @@ test('the files whitelist covers the CLI, scanner, Action, dynamic rules and hoo
     assert.ok(included.has(file), 'Missing runtime file: ' + file);
     for (const dependency of mod.children) checkModule(dependency);
   }
-  for (const entry of [pkg.main, pkg.bin['repo-xray'], 'src/action.js', 'src/clone.js']) {
+  for (const entry of [pkg.main, pkg.bin['repo-xray'], 'src/action.js', 'src/clone.js', 'src/hooks/index.js', 'src/hooks/inspect.js']) {
     require(path.join(root, entry));
     checkModule(require.cache[require.resolve(path.join(root, entry))]);
   }
-  for (const file of ['action.yml', 'examples/hooks/codex-checked.sh', 'examples/hooks/claude-pretool.sh']) {
+  for (const file of ['action.yml', 'examples/hooks/codex-checked.sh', 'examples/hooks/claude-pretool.sh',
+    'src/hooks/worker.js', 'hooks/hooks.json', 'hooks/codex.json', 'hooks/cursor.json', 'docs/INTEGRATIONS.md',
+    '.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', '.codex-plugin/plugin.json',
+    '.cursor-plugin/plugin.json', '.cursor-plugin/marketplace.json']) {
     assert.ok(included.has(file), file);
   }
   for (const file of included) {
-    assert.match(file, /^(?:src\/|bin\/|examples\/hooks\/|(?:action\.yml|package\.json|README\.md|LICENSE)$)/);
+    assert.match(file, /^(?:src\/|bin\/|examples\/hooks\/|hooks\/|\.(?:claude|codex|cursor)-plugin\/|docs\/INTEGRATIONS\.md$|(?:action\.yml|package\.json|README\.md|LICENSE)$)/);
   }
 });

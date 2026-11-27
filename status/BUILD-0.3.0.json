@@ -1,0 +1,61 @@
+{
+  "agent": "BUILD-030",
+  "phase": "Complete",
+  "done": [
+    "Bumped release metadata to 0.3.0 and updated the two workflow pins and README example.",
+    "Added the shared bounded scanner hook, fingerprint cache, local trust and explicit failure policy.",
+    "Packaged root plugins for Claude Code, Codex and Cursor and documented plugin and user-level installs.",
+    "Completed offline verification and removed generated artifacts."
+  ],
+  "todo": [],
+  "tests": {
+    "suite": {
+      "command": "node test/index.js",
+      "node": "v24.22.1",
+      "passed": 68,
+      "failed": 0,
+      "skipped": 0
+    },
+    "fixtures": {
+      "matched": 11,
+      "total": 11,
+      "coverage": "Both scanner API and CLI checked against fixtures/EXPECTED.json."
+    },
+    "selfScan": {
+      "command": "npm run self-scan",
+      "verdict": "CLEAN",
+      "score": 98,
+      "low": 1,
+      "detail": "Existing obfuscated-js finding in src/rules/base64-blob.js."
+    },
+    "workflow": {
+      "verdict": "CLEAN",
+      "score": 98,
+      "localCompositeScan": true,
+      "ignores": [
+        "fixtures",
+        "test"
+      ],
+      "sarifDriver": "0.3.0",
+      "hostedRun": "Unverified for this release."
+    },
+    "package": {
+      "files": 45,
+      "bytes": 38890,
+      "whitelistMatched": true,
+      "packedVersion": "0.3.0",
+      "packedPluginHandlersExercised": 7,
+      "tarballRemoved": true
+    },
+    "privacy": {
+      "publicFiles": 114,
+      "unexpectedMatches": 0,
+      "scope": "Tracked and nonignored files. Reviewed archived checklist patterns and PNG chunk types. Local vendor references excluded."
+    }
+  },
+  "distribution": "The managed checkout makes .agents read-only. Codex uses the documented compatible repository catalog at .claude-plugin/marketplace.json. All three manifests point to the same installed scanner.",
+  "verificationLimits": "Local protocol, command and package verification only. Live client installation, Claude client validation, hosted CI and marketplace review were outside offline verification.",
+  "updated": "2026-11-27T20:11:37.097Z",
+  "finished": true,
+  "summary": "Prepared automatic session and pre-execution scans for three agents. All 68 tests passed, all 11 fixtures matched, and both local release scans were CLEAN at 98/100."
+}

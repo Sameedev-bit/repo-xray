@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Added Claude Code, Codex and Cursor plugins plus standalone user hook configurations. Session hooks report scan findings and pre-execution hooks can deny shell and MCP calls.
+- Added a bounded offline hook runner, a private fingerprinted verdict cache, persistent and launch-scoped approvals, and configurable handling of incomplete scans. CLEAN decisions are silent.
+- Updated the workflow checkout and Node setup actions to v7.
+
 ## 0.2.0
 
 - Prepared the public npm package `@sameedev-bit/repo-xray` with the `repo-xray` executable and hook examples.

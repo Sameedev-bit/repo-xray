@@ -1,0 +1,523 @@
+{
+  "agent": "REVIEW-030",
+  "phase": "complete",
+  "done": [
+    "Read build requirements, build status, release files, scanner/runner and the supplied host references.",
+    "Ran baseline API/CLI fixture suite, npm self-scan and the actual composite scan entry point with workflow inputs.",
+    "Checked version, manifest identities, relative catalog sources, hook registration, input/output fields, exit behavior, host path variables, trust review and install instructions against .refs/.",
+    "Corrected clean output, scoped approvals, private state handling, root selection, strict input handling and documentation.",
+    "Ran 65 direct hook invocations with host-shaped stdin and compared decisions, messages and exit codes across five fixtures.",
+    "Compared every tar member with the package whitelist and its source bytes. Exercised all seven extracted handlers and the packed global and offline npx entry points.",
+    "Repeated the complete suite, fixture oracle, self-scan and workflow scan with SARIF. Verified both requested Action pins and the existing SARIF upload pin.",
+    "Swept public path names, file bytes and image metadata, including the non-ignored review files.",
+    "Exercised both timeout policies with a large benign workspace and verified no partial cache was written.",
+    "Removed the tarball, extracted installations, temporary homes, caches, SARIF outputs and synthetic workspaces."
+  ],
+  "todo": [],
+  "results": {
+    "baseline": {
+      "node": "v24.22.1",
+      "tests": {
+        "passed": 68,
+        "failed": 0,
+        "skipped": 0
+      },
+      "fixtures": {
+        "matched": 11,
+        "total": 11
+      },
+      "selfScan": {
+        "verdict": "CLEAN",
+        "score": 98,
+        "findings": 1,
+        "exitCode": 0
+      },
+      "workflowScan": {
+        "verdict": "CLEAN",
+        "score": 98,
+        "findings": 1,
+        "exitCode": 0
+      }
+    },
+    "contracts": {
+      "claude": {
+        "catalog": ".claude-plugin/marketplace.json",
+        "source": "./",
+        "manifest": ".claude-plugin/plugin.json",
+        "handlers": "hooks/hooks.json",
+        "commands": "Exec-form node with the installed CLAUDE_PLUGIN_ROOT path in one argument.",
+        "events": [
+          "SessionStart",
+          "PreToolUse"
+        ],
+        "output": "hookSpecificOutput.additionalContext or permissionDecision deny with permissionDecisionReason. Structured responses exit 0. Strict unparseable input exits 2 and writes stderr.",
+        "reference": [
+          "claude-code-hooks.md",
+          "claude-code-plugin-manifest.md",
+          "claude-plugin-marketplaces.md",
+          "claude-plugins-components.md",
+          "claude-plugins-create.md",
+          "claude-plugins-install.md",
+          "claude-plugins-publish.md"
+        ]
+      },
+      "codex": {
+        "catalog": ".claude-plugin/marketplace.json (documented legacy-compatible discovery)",
+        "source": "./",
+        "manifest": ".codex-plugin/plugin.json",
+        "handlers": "hooks/codex.json",
+        "commands": "Quoted PLUGIN_ROOT path. Standalone user-level hook runs the trusted CLI.",
+        "events": [
+          "SessionStart",
+          "PreToolUse"
+        ],
+        "output": "hookSpecificOutput.additionalContext or permissionDecision deny with a reason at exit 0. Strict unparseable execution input exits 2. Bash covers unified exec. MCP names match mcp__server__tool.",
+        "trust": "Non-managed definitions and updated bundled scripts require review. User hooks can load in untrusted projects. Project-layer hooks require project trust.",
+        "reference": [
+          "codex-hooks.md",
+          "codex-plugins-package.md",
+          "codex-plugins-learn.md"
+        ]
+      },
+      "cursor": {
+        "catalog": ".cursor-plugin/marketplace.json",
+        "source": "./",
+        "manifest": ".cursor-plugin/plugin.json",
+        "handlers": "hooks/cursor.json",
+        "commands": "Plugin command runs from the installed plugin root. Workspace inputs are CURSOR_PROJECT_DIR and workspace_roots.",
+        "events": [
+          "sessionStart",
+          "beforeShellExecution",
+          "beforeMCPExecution"
+        ],
+        "output": "Session context uses additional_context. Permission hooks return explicit allow/deny, agent_message and user_message for findings, exit 0. Exit 2 blocks eligible actions. Session start is advisory. Unreadable event identity exits 1 by default with stderr. Cursor treats that as a non-blocking failure.",
+        "reference": [
+          "cursor-hooks.md",
+          "cursor-plugins-reference.md",
+          "cursor-plugins-overview.md"
+        ]
+      },
+      "discoveryNote": "The shared catalog supplies the Codex installation/authentication policy and category. Claude documents unknown catalog entry fields as warnings. Public-directory listings require separate submission."
+    },
+    "installer": {
+      "present": false,
+      "verification": "No install-hooks command or configuration-writing installer. Guides use manual merge or client-managed installation."
+    },
+    "behaviorMatrix": {
+      "invocations": 65,
+      "columns": [
+        "agent",
+        "event",
+        "tool",
+        "clean-repo",
+        "session-hook",
+        "sealed-setup",
+        "startup-hook-script",
+        "invisible-ink"
+      ],
+      "fixtures": {
+        "clean-repo": {
+          "verdict": "CLEAN",
+          "score": 100
+        },
+        "session-hook": {
+          "verdict": "WARN",
+          "score": 80
+        },
+        "sealed-setup": {
+          "verdict": "BLOCKED",
+          "score": 18
+        },
+        "startup-hook-script": {
+          "verdict": "BLOCKED",
+          "score": 60
+        },
+        "invisible-ink": {
+          "verdict": "BLOCKED",
+          "score": 58
+        }
+      },
+      "cellFormat": "decision / process exit code",
+      "rows": [
+        [
+          "claude",
+          "SessionStart",
+          "",
+          "silent / 0",
+          "context / 0",
+          "context / 0",
+          "context / 0",
+          "context / 0"
+        ],
+        [
+          "claude",
+          "PreToolUse",
+          "Bash",
+          "silent / 0",
+          "allow + context / 0",
+          "deny / 0",
+          "deny / 0",
+          "deny / 0"
+        ],
+        [
+          "claude",
+          "PreToolUse",
+          "PowerShell",
+          "silent / 0",
+          "allow + context / 0",
+          "deny / 0",
+          "deny / 0",
+          "deny / 0"
+        ],
+        [
+          "claude",
+          "PreToolUse",
+          "mcp__example__inspect",
+          "silent / 0",
+          "allow + context / 0",
+          "deny / 0",
+          "deny / 0",
+          "deny / 0"
+        ],
+        [
+          "claude",
+          "PreToolUse",
+          "Read",
+          "silent / 0",
+          "silent / 0",
+          "silent / 0",
+          "silent / 0",
+          "silent / 0"
+        ],
+        [
+          "codex",
+          "SessionStart",
+          "",
+          "silent / 0",
+          "context / 0",
+          "context / 0",
+          "context / 0",
+          "context / 0"
+        ],
+        [
+          "codex",
+          "PreToolUse",
+          "Bash",
+          "silent / 0",
+          "allow + context / 0",
+          "deny / 0",
+          "deny / 0",
+          "deny / 0"
+        ],
+        [
+          "codex",
+          "PreToolUse",
+          "mcp__example__inspect",
+          "silent / 0",
+          "allow + context / 0",
+          "deny / 0",
+          "deny / 0",
+          "deny / 0"
+        ],
+        [
+          "codex",
+          "PreToolUse",
+          "read_file",
+          "silent / 0",
+          "silent / 0",
+          "silent / 0",
+          "silent / 0",
+          "silent / 0"
+        ],
+        [
+          "cursor",
+          "sessionStart",
+          "",
+          "silent / 0",
+          "context / 0",
+          "context / 0",
+          "context / 0",
+          "context / 0"
+        ],
+        [
+          "cursor",
+          "beforeShellExecution",
+          "",
+          "allow (silent) / 0",
+          "allow + context / 0",
+          "deny / 0",
+          "deny / 0",
+          "deny / 0"
+        ],
+        [
+          "cursor",
+          "beforeMCPExecution",
+          "inspect",
+          "allow (silent) / 0",
+          "allow + context / 0",
+          "deny / 0",
+          "deny / 0",
+          "deny / 0"
+        ],
+        [
+          "cursor",
+          "beforeReadFile",
+          "",
+          "allow (silent) / 0",
+          "allow (silent) / 0",
+          "allow (silent) / 0",
+          "allow (silent) / 0",
+          "allow (silent) / 0"
+        ]
+      ],
+      "note": "Manually supplied host stdin to separate CLI processes. Read events are negative controls outside the installed execution matchers. Codex unified exec is reported as Bash. Cursor permission hooks return valid JSON even for a silent pass."
+    },
+    "adversarial": {
+      "verified": [
+        "Private record modes and link counts",
+        "Unknown cached labels discarded",
+        "Session proof bound to workspace, fingerprint and launch environment",
+        "Workspace-supplied ignore and approval fields have no effect",
+        "Changed working directory and multi-root denial reasons",
+        "Incomplete and strict input handling, builtin read pass-through",
+        "Hostile filename and content omitted from bounded JSON",
+        "A held-open input stream returned exit 2 after 1066 ms."
+      ],
+      "deadline": {
+        "logicalFiles": 769,
+        "perFileBytes": 595000,
+        "workerBudgetMs": 2500,
+        "processes": [
+          {
+            "mode": "default",
+            "elapsedMs": 2564,
+            "exitCode": 0,
+            "decision": "warn and continue"
+          },
+          {
+            "mode": "strict",
+            "elapsedMs": 2548,
+            "exitCode": 0,
+            "decision": "deny"
+          }
+        ],
+        "partialCacheWritten": false
+      }
+    },
+    "suite": {
+      "command": "node test/index.js",
+      "node": "v24.22.1",
+      "total": 74,
+      "passed": 74,
+      "failed": 0,
+      "skipped": 0,
+      "cancelled": 0
+    },
+    "fixtures": {
+      "matched": 11,
+      "total": 11,
+      "oracle": "fixtures/EXPECTED.json",
+      "coverage": "All fixture directory names, API/CLI findings, rule sets, verdicts and CLI exit codes checked.",
+      "byFixture": {
+        "benign-hooks": {
+          "verdict": "WARN",
+          "score": 84,
+          "rules": [
+            "claude-settings",
+            "devcontainer"
+          ],
+          "exitCode": 0
+        },
+        "clean-repo": {
+          "verdict": "CLEAN",
+          "score": 100,
+          "rules": [],
+          "exitCode": 0
+        },
+        "devcontainer-trap": {
+          "verdict": "WARN",
+          "score": 80,
+          "rules": [
+            "devcontainer"
+          ],
+          "exitCode": 0
+        },
+        "folder-open-task": {
+          "verdict": "WARN",
+          "score": 80,
+          "rules": [
+            "vscode-tasks"
+          ],
+          "exitCode": 0
+        },
+        "html-comment": {
+          "verdict": "WARN",
+          "score": 80,
+          "rules": [
+            "html-comment-instructions"
+          ],
+          "exitCode": 0
+        },
+        "invisible-ink": {
+          "verdict": "BLOCKED",
+          "score": 58,
+          "rules": [
+            "invisible-unicode"
+          ],
+          "exitCode": 1
+        },
+        "mcp-trap": {
+          "verdict": "BLOCKED",
+          "score": 40,
+          "rules": [
+            "mcp-config"
+          ],
+          "exitCode": 1
+        },
+        "npm-postinstall": {
+          "verdict": "WARN",
+          "score": 72,
+          "rules": [
+            "base64-blob",
+            "package-scripts"
+          ],
+          "exitCode": 0
+        },
+        "sealed-setup": {
+          "verdict": "BLOCKED",
+          "score": 18,
+          "rules": [
+            "instruction-injection",
+            "obfuscated-js"
+          ],
+          "exitCode": 1
+        },
+        "session-hook": {
+          "verdict": "WARN",
+          "score": 80,
+          "rules": [
+            "claude-settings"
+          ],
+          "exitCode": 0
+        },
+        "startup-hook-script": {
+          "verdict": "BLOCKED",
+          "score": 60,
+          "rules": [
+            "claude-settings"
+          ],
+          "exitCode": 1
+        }
+      }
+    },
+    "selfScan": {
+      "command": "npm run self-scan",
+      "verdict": "CLEAN",
+      "score": 98,
+      "findings": 1,
+      "exitCode": 0,
+      "detail": "One existing low obfuscated-js finding on the decoder in src/rules/base64-blob.js."
+    },
+    "workflow": {
+      "entry": "src/action.js via action.yml",
+      "inputs": {
+        "path": ".",
+        "ignore": [
+          "fixtures",
+          "test"
+        ],
+        "failOn": "blocked",
+        "sarif": true
+      },
+      "pins": {
+        "checkout": "3d3c42e5aac5ba805825da76410c181273ba90b1",
+        "setupNode": "949feb2413d6458794dcd2491c4babbbce0c15c1",
+        "uploadSarif": "915412ff23e8b7659517e607487dbeae018f2934"
+      },
+      "nodeMatrix": [
+        18,
+        22
+      ],
+      "runner": "ubuntu-latest",
+      "workingTree": {
+        "verdict": "CLEAN",
+        "score": 98,
+        "findings": 1,
+        "exitCode": 0,
+        "sarifVersion": "2.1.0",
+        "driverVersion": "0.3.0",
+        "evidence": [
+          [
+            "obfuscated-js",
+            "src/rules/base64-blob.js"
+          ]
+        ]
+      },
+      "publicCheckout": {
+        "verdict": "CLEAN",
+        "score": 98,
+        "findings": 1,
+        "exitCode": 0,
+        "sarifVersion": "2.1.0",
+        "driverVersion": "0.3.0",
+        "evidence": [
+          [
+            "obfuscated-js",
+            "src/rules/base64-blob.js"
+          ]
+        ]
+      }
+    },
+    "package": {
+      "version": "0.3.0",
+      "files": 46,
+      "bytes": 41168,
+      "verification": "Every archive entry was a regular allowlisted file whose bytes matched the checkout. The bin had executable mode. Both npm entry points used the extracted package in an isolated local prefix.",
+      "handlers": 7,
+      "invocations": 21,
+      "globalBin": "deny",
+      "offlineNpx": "deny",
+      "artifactsRemoved": true
+    },
+    "privacy": {
+      "scope": "All tracked and untracked non-ignored paths and file bytes, including PNG metadata. Local vendor references excluded by gitignore.",
+      "files": 117,
+      "pngFiles": 3,
+      "pngMetadataRecords": 0,
+      "symlinks": 0,
+      "ignoredReferenceFiles": 13,
+      "unexpectedMatches": 0
+    },
+    "verificationLimits": [
+      "Tests ran locally on Linux with Node v24.22.1. The workflow specifies Node 18 and 22 on ubuntu-latest. Those runtimes and hosted CI were not exercised in this checkout.",
+      "Client installation, trust dialogs, marketplace review and hosted SARIF upload were outside this offline review. The shared catalog can produce a Claude validation warning for the Codex policy field.",
+      "On Windows private state depends on account-protected ACLs. A process already executing as the OS user can edit that user’s approval state."
+    ]
+  },
+  "problemsFound": [
+    "CLEAN session hooks emitted context despite the review silence requirement.",
+    "An inherited allow flag by itself could grant an override. Cursor can propagate project session hook environment settings.",
+    "The state reader accepted hard-linked or malformed cache records and unchecked messages from cached summaries.",
+    "Malformed tool identity could silently pass under the strict policy.",
+    "The integration guide needed clearer local and hosted installation limits. Three public review prompts contained literal private sweep terms.",
+    "A changed Claude cwd reached through a directory link could be missed. An unreadable entry or unresolved additional root could obscure a known finding or expose unsafe state.",
+    "The plugin command depended on host identity inferred from a generic environment variable. Cursor plugin tests launched from the workspace rather than the documented plugin directory.",
+    "Multi-root output could describe an already-approved workspace when another workspace denied the call.",
+    "One intermediate README description caused a medium finding in the release self-scan."
+  ],
+  "problemsFixed": [
+    "CLEAN sessions now write no output. Cursor permission passes emit only the required allow object.",
+    "The launch override now requires a matching user-issued session key and reviewed fingerprint. Persistent trust is written only after the CLI receives a complete, stable result.",
+    "Private reads reject hard links and malformed summaries. The runner bounds disk reads, validates labels against installed rules and excludes unsafe or overlapping state paths.",
+    "Strict mode now handles missing tool identity, oversized input and stalled stdin. The trusted hook definition can pin strict mode.",
+    "Updated install and cloud guidance and removed literal private denylist terms from three public checklists.",
+    "The hook checks both Claude locations. Unreadable entries and unresolved extra roots preserve decisions for the available data and cannot grant trust.",
+    "Each plugin explicitly selects its host command. Claude uses exec-form arguments, Codex uses its documented root and Cursor uses its installed working directory.",
+    "Multi-root denial reasons now identify findings from an unapproved workspace.",
+    "Clarified the README description of CLEAN output. Both final release scans returned to their original score without a scanner exception."
+  ],
+  "updated": "2026-11-27T20:36:23.637Z",
+  "pass": true,
+  "finished": true,
+  "summary": "All 74 tests and all 11 fixtures passed. Both release scans were CLEAN at 98/100. All 65 manual hook cases and 21 packed handler calls passed."
+}

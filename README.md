@@ -10,18 +10,18 @@ On November 17, 2026, Bitdefender Labs reported 22 malicious GitHub links target
 
 ## Install
 
-Use Node.js 18 or later. The maintainer publishes the npm package separately. Until the first npm release, use the clone-and-run commands below.
+Use Node.js 18 or later. The npm commands below target v0.3.0 once the maintainer publishes it. The source commands work with a reviewed checkout.
 
 Run once from a trusted working directory. The first package download requires network access.
 
 ```sh
-npx @sameedev-bit/repo-xray ./candidate
+npx @sameedev-bit/repo-xray@0.3.0 ./candidate
 ```
 
 For a global install, use the same scoped package name. The executable is `repo-xray`.
 
 ```sh
-npm i -g @sameedev-bit/repo-xray
+npm i -g @sameedev-bit/repo-xray@0.3.0
 repo-xray ./candidate
 ```
 
@@ -140,10 +140,13 @@ jobs:
       contents: read
       security-events: write
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: Sameedev-bit/repo-xray@v0.2.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - uses: Sameedev-bit/repo-xray@v0.3.0
         id: xray
         with:
           path: .
@@ -167,25 +170,11 @@ jobs:
 
 Access outputs in later steps with expressions such as `${{ steps.xray.outputs.verdict }}`. A completed scan produces outputs and remains eligible for upload even when findings fail the threshold. Uploading requires code scanning to be available for the repository and a workflow with upload permission. For a scan without an upload, use the default `sarif` setting and grant only `contents: read`. [GitHub SARIF upload documentation](https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/integrate-with-existing-tools/upload-sarif-file)
 
-## Agent hooks
+## Automatic agent scans
 
-The POSIX shell examples require a trusted installation of `repo-xray` on PATH. Keep the wrappers and their configuration outside the candidate repository.
+Install the repo-xray plugin for Claude Code, Codex or Cursor to scan at session start and before shell or MCP execution. A CLEAN scan produces no message. WARN adds context. BLOCKED denies execution and leaves built-in read tools available for review. Codex requires a separate hook trust review. Cursor's session-start hook runs asynchronously in the local editor.
 
-- **Codex** — `sh examples/hooks/codex-checked.sh ./candidate` scans first and starts Codex only if the check passes. [Wrapper](examples/hooks/codex-checked.sh)
-- **Claude Code** — copy `examples/hooks/claude-pretool.sh` to a trusted directory on PATH, make it executable with `chmod +x`, and register it in user settings as shown below. Exit 2 denies the pending tool call on a blocked scan or scan error. PreToolUse runs after session startup, so use the standalone pre-open scan to inspect startup hooks. [Hook script](examples/hooks/claude-pretool.sh) · [Claude Code hook reference](https://code.claude.com/docs/en/hooks)
-
-```json
-{
-  "hooks": {
-    "PreToolUse": [{
-      "hooks": [{
-        "type": "command",
-        "command": "claude-pretool.sh"
-      }]
-    }]
-  }
-}
-```
+The integration guide includes marketplace and offline install paths, standalone user hook JSON, fingerprint trust, overrides, limits and uninstall steps. [Agent integration guide](docs/INTEGRATIONS.md)
 
 ## Scope and limits
 
