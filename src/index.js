@@ -5,6 +5,7 @@ const { walk, localDirectory } = require('./walk');
 const { finding } = require('./finding');
 const { summarize } = require('./score');
 const { jsonc } = require('./config');
+const { version } = require('../package.json');
 
 function loadRules(dir) {
   return fs.readdirSync(path.join(__dirname, dir)).filter(name => name.endsWith('.js')).sort()
@@ -48,7 +49,7 @@ function scanDirectory(directory, target, opts, root) {
     batches[index] = rule.check(file, { root: directory, scripts: manifests.get(dir) || {} });
   }
   const findings = batches.flat();
-  return { tool: 'repo-xray', version: '0.1.0', target, root, scannedAt: new Date().toISOString(),
+  return { tool: 'repo-xray', version, target, root, scannedAt: new Date().toISOString(),
     filesScanned: files.length, durationMs: Date.now() - started, ...summarize(findings), findings, files };
 }
 

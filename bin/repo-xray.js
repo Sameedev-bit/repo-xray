@@ -6,6 +6,7 @@ const os = require('node:os');
 const cp = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const { scan } = require('../src');
+const { version } = require('../package.json');
 const { terminal } = require('../src/report/terminal');
 const { json, sarif } = require('../src/report/json');
 const { html } = require('../src/report/html');
@@ -78,7 +79,7 @@ function openReport(file) {
 }
 function main(args, sarifPrefix = '') {
   const opts = parse(args);
-  if (opts.help || opts.version) { console.log(opts.help ? help : '0.1.0'); return 0; }
+  if (opts.help || opts.version) { console.log(opts.help ? help : version); return 0; }
   const report = scan(opts.target, { ignore: opts.ignore });
   if (opts.sarif) writeReport(opts.sarif, sarif(report, sarifPrefix));
   if (opts.html) writeReport(opts.html, html(report));

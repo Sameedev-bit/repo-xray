@@ -1,0 +1,23 @@
+{
+  "agent": "POLISH",
+  "phase": "Complete",
+  "done": [
+    "Highlighted the action and nearby coercive wording in instruction evidence and added regression tests for the sealed-setup fixture.",
+    "Reduced vertical spacing and made code-point badges and the open decoded preview more prominent.",
+    "Generated sealed-setup.html, startup-hook.html and invisible-ink.html from relative fixture targets.",
+    "Added the README hero and gallery, regeneration command and changelog. The package, CLI and report metadata use version 0.1.1.",
+    "Removed the public owner handle from README examples and posting drafts, and a literal project email address from a historical prompt."
+  ],
+  "todo": [],
+  "tests": [
+    "node test/index.js: 54 passed, 0 failed, 0 skipped.",
+    "All 11 independent CLI fixture scans matched EXPECTED.json for verdict, exact rule IDs and default exit code.",
+    "npm run self-scan: CLEAN, 98/100, one low finding.",
+    "Compared all three HTML files with fresh local scans. Invisible ink shows 22 code-point badges and its decoded sentence. Verified all 16 documented rule IDs and README image targets.",
+    "Checked 87 worktree files, including hidden files and generated reports, for personal identifiers and machine-specific paths. No remaining matches found.",
+    "The sandbox denied Chrome's Crashpad socket operation. Exact 1400-by-1000 footer fit awaits the coordinator's PNG render."
+  ],
+  "updated": "2026-11-27T16:44:01.268Z",
+  "finished": true,
+  "summary": "Version 0.1.1 is ready for coordinator screenshot rendering. Report highlights, fixture results and the CLEAN self-scan are verified."
+}

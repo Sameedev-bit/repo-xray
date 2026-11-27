@@ -14,7 +14,7 @@ test('usage errors, help and version', t => {
     ['fixtures','--ignore','../outside'], ['missing-example-directory'], ['docs/CONTRACT.md'], ['fixtures','--open','--html','example.cmd']]) {
     assert.equal(cli(t,args).status,2,JSON.stringify(args));
   }
-  assert.equal(cli(t,['--version']).stdout.trim(),'0.1.0');
+  assert.equal(cli(t,['--version']).stdout.trim(),require('../package.json').version);
   assert.match(cli(t,['--help']).stdout,/--min-severity/);
 });
 test('thresholds, quiet, repeatable ignores and severity display filter', t => {

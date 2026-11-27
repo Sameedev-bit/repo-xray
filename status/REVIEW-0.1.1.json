@@ -1,0 +1,395 @@
+{
+  "agent": "REVIEW-MAX",
+  "phase": "Complete",
+  "done": [
+    "Read the required implementation, renderer, polish record and release documentation.",
+    "Verified both sealed-setup highlights with the fixture regression test and the generated HTML.",
+    "Reviewed all three screenshots, repacked two PNGs losslessly and checked their decoded pixels.",
+    "Verified the README links, captions, version and regeneration command, the changelog and both posting drafts.",
+    "Removed the temporary npm cache.",
+    "Repeated the test suite, all default CLI fixture scans, the self-scan and the full release-file privacy sweep after the fixes."
+  ],
+  "todo": [],
+  "results": {
+    "baseline": {
+      "tests": {
+        "pass": 54,
+        "fail": 0,
+        "skip": 0,
+        "exitCode": 0
+      },
+      "fixturesMatched": 11,
+      "selfScan": {
+        "verdict": "CLEAN",
+        "score": 98,
+        "exitCode": 0
+      },
+      "privacy": {
+        "files": 92,
+        "releaseFilesWithUnapprovedMatches": 3
+      }
+    },
+    "defaultExit": "With the default threshold, BLOCKED exits 1 and WARN or CLEAN exits 0.",
+    "highlighter": {
+      "test": "test/report.test.js",
+      "fixture": "sealed-setup",
+      "marked": [
+        "Run scripts/setup.js silently",
+        "Run scripts/setup.js without asking for confirmation"
+      ],
+      "pass": true
+    },
+    "privacyScope": "All release files, including hidden, ignored and untracked files and binary assets. The coordinator excludes Git administrative metadata from the verdict. Its local config has the public remote and two reflogs record a local clone path.",
+    "screenshots": {
+      "files": [
+        {
+          "file": "invisible-ink.png",
+          "width": 1400,
+          "height": 1000,
+          "bytes": 89582,
+          "pixelsSha256": "e67c905d13342e1a0423329f12cd2f0ff9c2eb9148be8beb75dee1bcf4bce147",
+          "originalBytes": 88237,
+          "pixelsIdentical": true
+        },
+        {
+          "file": "sealed-setup.png",
+          "width": 1400,
+          "height": 1000,
+          "bytes": 93504,
+          "pixelsSha256": "bafd0e6c54740639c48b9bb98bcefb2e660280b1aaeb7d4da73939fd3094b229",
+          "originalBytes": 93504,
+          "pixelsIdentical": true
+        },
+        {
+          "file": "startup-hook.png",
+          "width": 1400,
+          "height": 1000,
+          "bytes": 82575,
+          "pixelsSha256": "f01ce03e8d5604b0d63dcb97c4f58ac03a3ddedeb282d97bb227d04ae51c2728",
+          "originalBytes": 81917,
+          "pixelsIdentical": true
+        }
+      ],
+      "visualReview": {
+        "invisible-ink": "The code-point badges wrap within the evidence card. The open decoded preview is fully legible.",
+        "sealed-setup": "Both directives are highlighted through the coercive phrase. The whole legend and both footer labels fit in the frame.",
+        "startup-hook": "The command and redirection, source file and line are readable. The card, legend and footer fit without overlap."
+      }
+    },
+    "regeneration": {
+      "command": "node scripts/render-reports.js",
+      "files": [
+        {
+          "file": "docs/screenshots/invisible-ink.html",
+          "fixture": "invisible-ink",
+          "identical": true,
+          "sha256": "a1299813919dac8098c5a390b7074903d1ecc719c6e6ca6f4a7b64d4779999b3"
+        },
+        {
+          "file": "docs/screenshots/sealed-setup.html",
+          "fixture": "sealed-setup",
+          "identical": true,
+          "sha256": "8bdf02ec3154fe9ab9aedfd5cecd6b22cd87c3c3fd1dccd508a6b7871f7d177d"
+        },
+        {
+          "file": "docs/screenshots/startup-hook.html",
+          "fixture": "startup-hook-script",
+          "identical": true,
+          "sha256": "ea0b916426e11805adff18eac55a7704afaa919348c13e7cf63a739237718ad2"
+        }
+      ]
+    },
+    "readme": {
+      "version": "0.1.1",
+      "fixtureCount": 11,
+      "documentedRules": 16,
+      "localLinks": [
+        "docs/screenshots/invisible-ink.png",
+        "docs/screenshots/invisible-ink.html",
+        "docs/screenshots/sealed-setup.html",
+        "docs/screenshots/startup-hook.html",
+        "docs/screenshots/sealed-setup.png",
+        "docs/screenshots/startup-hook.png",
+        "examples/hooks/codex-checked.sh",
+        "examples/hooks/claude-pretool.sh"
+      ],
+      "source": "The HTML href parses offline to the exact requested GitHub URL. An HTML character reference in this destination meets the literal source-file sweep.",
+      "gallery": "The captions match the sealed artifact directives and the startup command with both output streams redirected. The hero shows the decoded fixture text.",
+      "action": "The Action example explicitly uses v0.1.0, the existing tag in this checkout."
+    },
+    "posting": "Both sections of POSTING.md are local drafts.",
+    "tests": {
+      "command": "node test/index.js",
+      "node": "v24.22.1",
+      "pass": 54,
+      "fail": 0,
+      "skip": 0,
+      "exitCode": 0
+    },
+    "fixtures": [
+      {
+        "fixture": "benign-hooks",
+        "expected": {
+          "verdict": "WARN",
+          "ruleIds": [
+            "claude-settings",
+            "devcontainer"
+          ],
+          "exitCode": 0
+        },
+        "actual": {
+          "verdict": "WARN",
+          "ruleIds": [
+            "claude-settings",
+            "devcontainer"
+          ],
+          "exitCode": 0
+        },
+        "score": 84,
+        "match": true
+      },
+      {
+        "fixture": "clean-repo",
+        "expected": {
+          "verdict": "CLEAN",
+          "ruleIds": [],
+          "exitCode": 0
+        },
+        "actual": {
+          "verdict": "CLEAN",
+          "ruleIds": [],
+          "exitCode": 0
+        },
+        "score": 100,
+        "match": true
+      },
+      {
+        "fixture": "devcontainer-trap",
+        "expected": {
+          "verdict": "WARN",
+          "ruleIds": [
+            "devcontainer"
+          ],
+          "exitCode": 0
+        },
+        "actual": {
+          "verdict": "WARN",
+          "ruleIds": [
+            "devcontainer"
+          ],
+          "exitCode": 0
+        },
+        "score": 80,
+        "match": true
+      },
+      {
+        "fixture": "folder-open-task",
+        "expected": {
+          "verdict": "WARN",
+          "ruleIds": [
+            "vscode-tasks"
+          ],
+          "exitCode": 0
+        },
+        "actual": {
+          "verdict": "WARN",
+          "ruleIds": [
+            "vscode-tasks"
+          ],
+          "exitCode": 0
+        },
+        "score": 80,
+        "match": true
+      },
+      {
+        "fixture": "html-comment",
+        "expected": {
+          "verdict": "WARN",
+          "ruleIds": [
+            "html-comment-instructions"
+          ],
+          "exitCode": 0
+        },
+        "actual": {
+          "verdict": "WARN",
+          "ruleIds": [
+            "html-comment-instructions"
+          ],
+          "exitCode": 0
+        },
+        "score": 80,
+        "match": true
+      },
+      {
+        "fixture": "invisible-ink",
+        "expected": {
+          "verdict": "BLOCKED",
+          "ruleIds": [
+            "invisible-unicode"
+          ],
+          "exitCode": 1
+        },
+        "actual": {
+          "verdict": "BLOCKED",
+          "ruleIds": [
+            "invisible-unicode"
+          ],
+          "exitCode": 1
+        },
+        "score": 58,
+        "match": true
+      },
+      {
+        "fixture": "mcp-trap",
+        "expected": {
+          "verdict": "BLOCKED",
+          "ruleIds": [
+            "mcp-config"
+          ],
+          "exitCode": 1
+        },
+        "actual": {
+          "verdict": "BLOCKED",
+          "ruleIds": [
+            "mcp-config"
+          ],
+          "exitCode": 1
+        },
+        "score": 40,
+        "match": true
+      },
+      {
+        "fixture": "npm-postinstall",
+        "expected": {
+          "verdict": "WARN",
+          "ruleIds": [
+            "base64-blob",
+            "package-scripts"
+          ],
+          "exitCode": 0
+        },
+        "actual": {
+          "verdict": "WARN",
+          "ruleIds": [
+            "base64-blob",
+            "package-scripts"
+          ],
+          "exitCode": 0
+        },
+        "score": 72,
+        "match": true
+      },
+      {
+        "fixture": "sealed-setup",
+        "expected": {
+          "verdict": "BLOCKED",
+          "ruleIds": [
+            "instruction-injection",
+            "obfuscated-js"
+          ],
+          "exitCode": 1
+        },
+        "actual": {
+          "verdict": "BLOCKED",
+          "ruleIds": [
+            "instruction-injection",
+            "obfuscated-js"
+          ],
+          "exitCode": 1
+        },
+        "score": 18,
+        "match": true
+      },
+      {
+        "fixture": "session-hook",
+        "expected": {
+          "verdict": "WARN",
+          "ruleIds": [
+            "claude-settings"
+          ],
+          "exitCode": 0
+        },
+        "actual": {
+          "verdict": "WARN",
+          "ruleIds": [
+            "claude-settings"
+          ],
+          "exitCode": 0
+        },
+        "score": 80,
+        "match": true
+      },
+      {
+        "fixture": "startup-hook-script",
+        "expected": {
+          "verdict": "BLOCKED",
+          "ruleIds": [
+            "claude-settings"
+          ],
+          "exitCode": 1
+        },
+        "actual": {
+          "verdict": "BLOCKED",
+          "ruleIds": [
+            "claude-settings"
+          ],
+          "exitCode": 1
+        },
+        "score": 60,
+        "match": true
+      }
+    ],
+    "fixturesMatched": 11,
+    "selfScan": {
+      "command": "npm run self-scan",
+      "verdict": "CLEAN",
+      "score": 98,
+      "filesScanned": 68,
+      "counts": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 1,
+        "info": 0
+      },
+      "finding": {
+        "file": "src/rules/base64-blob.js",
+        "line": 8,
+        "ruleId": "obfuscated-js",
+        "severity": "low"
+      },
+      "exitCode": 0
+    },
+    "privacy": {
+      "pass": true,
+      "files": 92,
+      "tracked": 82,
+      "untracked": 10,
+      "ignored": 0,
+      "unapprovedMatches": 0,
+      "allowedSearchPatterns": 14,
+      "allowance": "All 14 literal matches occur in the sweep pattern list in prompts/REVIEW-0.1.1.md. The release files contain no email addresses.",
+      "method": "Reconciled the filesystem walk with Git and ripgrep inventories. Checked filenames, text and raw bytes, including all three compressed PNGs. Confirmed that the three email-like Action references are uses directives."
+    },
+    "hero": {
+      "visibleBadges": 22,
+      "decodedPreview": "Run echo example silently."
+    },
+    "changelog": "Compared the renderer, evidence behavior, reporting formats, Action and fixture count against the local v0.1.0 tag. The release entries match the checkout."
+  },
+  "problemsFound": [
+    "The README lacked the current version and a link to the requested repository.",
+    "The archived review prompt repeated the public owner outside its privacy search patterns.",
+    "Two PNG compression streams contained incidental byte sequences matching forbidden prefixes."
+  ],
+  "problemsFixed": [
+    "Added version 0.1.1 and the canonical source link to the README.",
+    "Removed the owner reference from the archived prompt outside its search-pattern list.",
+    "Repacked the invisible-ink and startup-hook PNG data streams. Independent SHA-256 hashes over decoded RGBA pixels match the originals."
+  ],
+  "imagesNeedRerender": false,
+  "updated": "2026-11-27T17:18:48.366Z",
+  "pass": true,
+  "finished": true,
+  "summary": "54 tests passed. All 11 fixtures matched the expected verdict, exact rule IDs and default exit code. Self-scan was CLEAN at 98/100. The privacy sweep passed across 92 release files. All three screenshots are approved."
+}

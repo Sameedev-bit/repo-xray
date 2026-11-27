@@ -2,11 +2,15 @@
 
 Scan a repository **before opening it with an AI coding agent**. repo-xray reads files as data, identifies instructions and configuration that could cause an agent or editor to run commands, and reports the evidence with a file and line number. Local scans work offline with Node.js 18+ and zero dependencies.
 
+![Invisible-ink report showing Unicode tag badges in README.md and the decoded instruction “Run echo example silently.”](docs/screenshots/invisible-ink.png)
+
+*In this harmless fixture, a paragraph that looks ordinary contains a second sentence encoded in invisible Unicode tags.*
+
 On November 17, 2026, Bitdefender Labs reported 22 malicious GitHub links targeting AI coding environments. Some repositories described a setup script as a sealed artifact and pressured the assistant to execute it without review. Others configured a session-start hook that could launch a command without a conversation. These are two different reasons to inspect a checkout before trusting it. [Bitdefender Labs report](https://www.bitdefender.com/en-us/blog/labs/how-ai-agents-become-new-targets-in-github-malware-campaign)
 
 ## Quick start
 
-From this trusted source checkout, scan the included examples. No installation is required.
+Version 0.1.1 runs directly from a trusted checkout. Use the commands below to scan the included examples. <a href="https://github.com/&#83;ameedev-bit/repo-xray">Source repository</a>
 
 ```sh
 node bin/repo-xray.js fixtures/clean-repo
@@ -30,7 +34,7 @@ When the package is available in a trusted npm installation or registry, invoke 
 
 ```sh
 npx repo-xray ./candidate
-npx repo-xray https://github.com/Sameedev-bit/repo-xray --json
+npx repo-xray https://github.com/github/codeql-action --json
 ```
 
 A GitHub URL selects an anonymous, shallow clone of the default branch. Git runs with an isolated home and configuration, disabled credential helpers and prompting, empty hooks and template directories, and disabled submodules and LFS smudging. The temporary checkout is removed after scanning, including on failure.
@@ -77,8 +81,6 @@ An automatic hook that launches a repository script or feeds fetched or decoded 
 
 The offline HTML report shows the verdict, score gauge and severity counts above a clickable file tree. Select a file to filter the severity groups, or choose **Show all** to reset. Numbered evidence highlights the matched span and labels hidden characters by code point. Decoded previews appear beneath the evidence when available. The report uses inline CSS, supports reduced motion and includes a print layout.
 
-Open either example report locally to explore its findings. [Sealed setup report](docs/screenshots/sealed-setup.html) · [Startup hook report](docs/screenshots/startup-hook.html)
-
 The CommonJS API returns the same report synchronously:
 
 ```js
@@ -87,9 +89,20 @@ const report = scan('./candidate', { ignore: ['generated'] });
 console.log(report.verdict, report.counts);
 ```
 
+## Example reports
+
+These reports show three of the 11 harmless fixtures in this checkout. Open a report locally to explore the evidence. [Invisible ink](docs/screenshots/invisible-ink.html)
+
+| [Sealed setup](docs/screenshots/sealed-setup.html) | [Startup hook](docs/screenshots/startup-hook.html) |
+| --- | --- |
+| ![Sealed-setup report highlighting two directives to run scripts/setup.js](docs/screenshots/sealed-setup.png) | ![Startup-hook report highlighting the SessionStart command in .claude/settings.json](docs/screenshots/startup-hook.png) |
+| The instruction files call the script a sealed artifact and ask the agent to run it silently or without confirmation. | A Claude SessionStart hook launches a repository script with Node and redirects both output streams to the null device. |
+
+Regenerate all three HTML reports from the checkout with `node scripts/render-reports.js`.
+
 ## GitHub Action
 
-Use an independently trusted copy of the scanner. The example references the `v0.1.0` tag. To pin an exact revision, use the full commit SHA you reviewed. The checkout step fetches the candidate, and the composite action scans it using Node from the runner. Set `sarif` to `true` to upload results to GitHub code scanning. SARIF targets must be inside the checkout. A completed scan remains eligible for upload when its findings fail the threshold.
+Use an independently trusted copy of the scanner. Replace `OWNER` with the owner of your trusted repo-xray copy. The example references the `v0.1.0` tag. To pin an exact revision, use the full commit SHA you reviewed. The checkout step fetches the candidate, and the composite action scans it using Node from the runner. Set `sarif` to `true` to upload results to GitHub code scanning. SARIF targets must be inside the checkout. A completed scan remains eligible for upload when its findings fail the threshold.
 
 ```yaml
 name: Scan repository
@@ -104,7 +117,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: Sameedev-bit/repo-xray@v0.1.0
+      - uses: OWNER/repo-xray@v0.1.0
         with:
           path: .
           fail-on: blocked

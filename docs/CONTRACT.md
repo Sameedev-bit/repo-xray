@@ -65,7 +65,7 @@ Rules must be pure (no fs writes, no exec). Engine loads all modules from both f
 ## Report schema (scan() result)
 ```json
 {
-  "tool": "repo-xray", "version": "0.1.0",
+  "tool": "repo-xray", "version": "0.1.1",
   "target": "<path or url as given>", "root": "<display root, never an absolute home path>",
   "scannedAt": "ISO-8601", "filesScanned": 123, "durationMs": 45,
   "score": 0-100, "verdict": "CLEAN | WARN | BLOCKED",
