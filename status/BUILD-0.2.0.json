@@ -1,0 +1,116 @@
+{
+  "agent": "BUILD-020",
+  "phase": "complete",
+  "done": [
+    "Reviewed package, Action, CLI, README, changelog and test suite",
+    "Updated public package metadata, CLI mode and release documentation",
+    "Implemented Action outputs, ignore input and least-privilege CI workflow",
+    "Added regression tests for package contents, release metadata and Action outputs",
+    "Packed and verified archive contents, CLI version, module resolution and both fixture outcomes",
+    "Verified all fixtures, self-scan and composite step with CI inputs",
+    "Checked public release files and tarball inventory for private identifiers"
+  ],
+  "todo": [],
+  "tests": {
+    "suite": {
+      "command": "node test/index.js",
+      "node": "v24.22.1",
+      "passed": 57,
+      "failed": 0,
+      "skipped": 0
+    },
+    "fixtures": {
+      "matched": 11,
+      "expected": "fixtures/EXPECTED.json",
+      "checks": "API and CLI verdicts, exact rule IDs, CLI report version and default exit code"
+    },
+    "packedCLI": {
+      "version": "0.2.0",
+      "executable": true,
+      "allRequiresInsidePackage": true,
+      "fixtures": {
+        "clean-repo": {
+          "verdict": "CLEAN",
+          "score": 100,
+          "findings": 0,
+          "exitCode": 0
+        },
+        "invisible-ink": {
+          "verdict": "BLOCKED",
+          "score": 58,
+          "findings": 2,
+          "exitCode": 1
+        }
+      }
+    },
+    "selfScan": {
+      "command": "npm run self-scan",
+      "verdict": "CLEAN",
+      "score": 98,
+      "findings": 1,
+      "detail": "One pre-existing low finding in src/rules/base64-blob.js"
+    },
+    "workflow": {
+      "validated": "Action metadata, workflow and README YAML parsed locally. Executed the composite Node step using the CI inputs and verified all four outputs and the SARIF driver version.",
+      "matrix": [
+        18,
+        22
+      ],
+      "hostedRun": "Pending coordinator push"
+    },
+    "privacy": {
+      "publicFilesChecked": 97,
+      "unapprovedMatches": 0,
+      "scope": "Tracked and nonignored project files, including all tarball contents. Public owner references and archived search patterns reviewed. Gitignored vendor reference docs under .refs contain sample emails and paths."
+    }
+  },
+  "updated": "2026-11-27T19:56:46Z",
+  "finished": true,
+  "tarball": {
+    "filename": "sameedev-bit-repo-xray-0.2.0.tgz",
+    "sizeBytes": 31045,
+    "unpackedSizeBytes": 85471,
+    "fileCount": 33,
+    "files": [
+      "LICENSE",
+      "README.md",
+      "action.yml",
+      "bin/repo-xray.js",
+      "examples/hooks/claude-pretool.sh",
+      "examples/hooks/codex-checked.sh",
+      "package.json",
+      "src/action.js",
+      "src/clone.js",
+      "src/config.js",
+      "src/finding.js",
+      "src/index.js",
+      "src/language.js",
+      "src/parsers/agent-hooks.js",
+      "src/parsers/claude-settings.js",
+      "src/parsers/codex-config.js",
+      "src/parsers/cursor-config.js",
+      "src/parsers/devcontainer.js",
+      "src/parsers/git-hooks.js",
+      "src/parsers/mcp-config.js",
+      "src/parsers/package-scripts.js",
+      "src/parsers/vscode-tasks.js",
+      "src/report/html.js",
+      "src/report/json.js",
+      "src/report/terminal.js",
+      "src/rules/base64-blob.js",
+      "src/rules/html-comment-instructions.js",
+      "src/rules/instruction-injection.js",
+      "src/rules/invisible-unicode.js",
+      "src/rules/obfuscated-js.js",
+      "src/score.js",
+      "src/startup.js",
+      "src/walk.js"
+    ],
+    "removedAfterVerification": true
+  },
+  "coordinatorNotes": [
+    "Stage bin/repo-xray.js with executable mode 100755 (working tree is executable; existing Git index mode is 100644).",
+    "Marketplace name availability, hosted CI and SARIF upload require online verification. npm publication and Marketplace release are separate maintainer steps."
+  ],
+  "summary": "Prepared @sameedev-bit/repo-xray 0.2.0 and the Marketplace Action. All 57 tests passed, 11 fixtures matched, the packed CLI passed both smoke tests, and the self-scan was CLEAN at 98/100."
+}

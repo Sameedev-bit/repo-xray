@@ -1,6 +1,6 @@
 {
-  "name": "repo-xray",
-  "version": "0.1.1",
+  "name": "@sameedev-bit/repo-xray",
+  "version": "0.2.0",
   "description": "Offline static checks for repository traps aimed at AI coding agents",
   "license": "MIT",
   "main": "src/index.js",
@@ -20,6 +20,31 @@
   },
   "scripts": {
     "test": "node test/index.js",
-    "self-scan": "node bin/repo-xray.js . --ignore fixtures --ignore test"
+    "self-scan": "node bin/repo-xray.js . --ignore fixtures --ignore test --ignore .refs"
+  },
+  "author": "Repo X-ray",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sameedev-bit/repo-xray.git"
+  },
+  "homepage": "https://github.com/Sameedev-bit/repo-xray#readme",
+  "bugs": {
+    "url": "https://github.com/Sameedev-bit/repo-xray/issues"
+  },
+  "keywords": [
+    "ai-agents",
+    "security",
+    "prompt-injection",
+    "claude-code",
+    "codex",
+    "cursor",
+    "mcp",
+    "supply-chain",
+    "static-analysis",
+    "github-action",
+    "sarif"
+  ],
+  "publishConfig": {
+    "access": "public"
   }
 }

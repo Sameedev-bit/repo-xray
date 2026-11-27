@@ -7,6 +7,14 @@ const cp = require('node:child_process');
 const { run } = require('../src/action');
 const { scratch } = require('./support');
 
+function readOutputs(file) {
+  const lines = fs.readFileSync(file, 'utf8').trimEnd().split('\n');
+  return Object.fromEntries(lines.map(line => {
+    const separator = line.indexOf('=');
+    return [line.slice(0, separator), line.slice(separator + 1)];
+  }));
+}
+
 test('composite scan publishes usable workspace-relative SARIF on pass and threshold failure', t => {
   const workspace = scratch(t);
   const temp = scratch(t);
@@ -17,10 +25,11 @@ test('composite scan publishes usable workspace-relative SARIF on pass and thres
     SCAN_TARGET: name, SCAN_THRESHOLD: 'blocked', WANT_SARIF: 'true' };
   for (const [threshold, expected] of [['blocked', 1], ['never', 0]]) {
     assert.equal(run({ ...env, SCAN_THRESHOLD: threshold }), expected);
-    const record = fs.readFileSync(output, 'utf8').trim();
-    assert.match(record, /^sarif=/);
-    const sarif = JSON.parse(fs.readFileSync(record.slice(6), 'utf8'));
+    const { sarif: filename, ...summary } = readOutputs(output);
+    assert.deepEqual(summary, { verdict: 'BLOCKED', score: '18', findings: '3' });
+    const sarif = JSON.parse(fs.readFileSync(filename, 'utf8'));
     assert.equal(sarif.version, '2.1.0');
+    assert.equal(sarif.runs[0].tool.driver.version, require('../package.json').version);
     assert.deepEqual(sarif.runs[0].results.map(r => r.locations[0].physicalLocation.artifactLocation.uri),
       ['candidate%20%231/AGENTS.md', 'candidate%20%231/CLAUDE.md', 'candidate%20%231/scripts/setup.js']);
     fs.unlinkSync(output);
@@ -30,8 +39,27 @@ test('composite scan publishes usable workspace-relative SARIF on pass and thres
     assert.equal(run({ ...env, ...override }), 2);
     assert.equal(fs.existsSync(output), false);
   }
+  for (const invalid of ['../outside', '/absolute', 'C:\\absolute', 'C:/../scripts', 'unused/../scripts', 'unused\\..\\scripts']) {
+    assert.equal(run({ ...env, SCAN_IGNORE: 'AGENTS.md, ' + invalid }), 2, invalid);
+    assert.equal(fs.existsSync(output), false);
+  }
   assert.equal(run({ ...env, WANT_SARIF: 'false' }), 1);
-  assert.equal(fs.existsSync(output), false);
+  assert.deepEqual(readOutputs(output), { verdict: 'BLOCKED', score: '18', findings: '3', sarif: '' });
+});
+
+test('Action ignores comma- and newline-separated paths relative to the target', t => {
+  const dir = scratch(t);
+  const output = path.join(dir, 'outputs');
+  const env = { GITHUB_WORKSPACE: path.resolve('.'), GITHUB_OUTPUT: output, RUNNER_TEMP: dir,
+    SCAN_TARGET: 'fixtures/sealed-setup', SCAN_THRESHOLD: 'warn',
+    SCAN_IGNORE: ' AGENTS.md, scripts/ \r\n\n CLAUDE.md,', WANT_SARIF: 'true' };
+  assert.equal(run(env), 0);
+  const { sarif, ...summary } = readOutputs(output);
+  assert.deepEqual(summary, { verdict: 'CLEAN', score: '100', findings: '0' });
+  assert.deepEqual(JSON.parse(fs.readFileSync(sarif)).runs[0].results, []);
+  fs.unlinkSync(output);
+  assert.equal(run({ ...env, SCAN_TARGET: 'fixtures/session-hook', WANT_SARIF: 'false' }), 1);
+  assert.deepEqual(readOutputs(output), { verdict: 'WARN', score: '80', findings: '1', sarif: '' });
 });
 
 test('POSIX hook entry points gate the actual scanner and a stand-in Codex executable',

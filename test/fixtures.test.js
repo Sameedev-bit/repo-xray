@@ -14,7 +14,10 @@ for (const [name, spec] of Object.entries(expected)) {
     if (spec.verdict === 'CLEAN') assert.equal(report.findings.length, 0);
     const result = cli(t, [target, '--json']);
     assert.equal(result.status, Number(spec.verdict === 'BLOCKED'), result.stderr);
-    assert.deepEqual(JSON.parse(result.stdout).findings, report.findings);
+    const cliReport = JSON.parse(result.stdout);
+    assert.equal(cliReport.verdict, spec.verdict);
+    assert.equal(cliReport.version, require('../package.json').version);
+    assert.deepEqual(cliReport.findings, report.findings);
     for (const f of report.findings) {
       assert.ok(f.line >= 1 && f.column >= 1 && f.evidence.length <= 200);
       assert.ok(!f.file.includes('\\'));

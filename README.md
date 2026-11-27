@@ -8,12 +8,43 @@ Scan a repository **before opening it with an AI coding agent**. repo-xray reads
 
 On November 17, 2026, Bitdefender Labs reported 22 malicious GitHub links targeting AI coding environments. Some repositories described a setup script as a sealed artifact and pressured the assistant to execute it without review. Others configured a session-start hook that could launch a command without a conversation. These are two different reasons to inspect a checkout before trusting it. [Bitdefender Labs report](https://www.bitdefender.com/en-us/blog/labs/how-ai-agents-become-new-targets-in-github-malware-campaign)
 
-## Quick start
+## Install
 
-Version 0.1.1 runs directly from a trusted checkout. Use the commands below to scan the included examples. <a href="https://github.com/&#83;ameedev-bit/repo-xray">Source repository</a>
+Use Node.js 18 or later. The maintainer publishes the npm package separately. Until the first npm release, use the clone-and-run commands below.
+
+Run once from a trusted working directory. The first package download requires network access.
 
 ```sh
+npx @sameedev-bit/repo-xray ./candidate
+```
+
+For a global install, use the same scoped package name. The executable is `repo-xray`.
+
+```sh
+npm i -g @sameedev-bit/repo-xray
+repo-xray ./candidate
+```
+
+To run from source, clone the project and invoke the CLI directly. [Source repository](https://github.com/Sameedev-bit/repo-xray)
+
+```sh
+git clone https://github.com/Sameedev-bit/repo-xray.git
+cd repo-xray
 node bin/repo-xray.js fixtures/clean-repo
+```
+
+## Quick start
+
+From a trusted working directory, scan a local checkout or pass a public GitHub URL.
+
+```sh
+repo-xray ./candidate
+repo-xray https://github.com/github/codeql-action --json
+```
+
+To try the included fixtures from the source checkout, run:
+
+```sh
 node bin/repo-xray.js fixtures/session-hook
 node bin/repo-xray.js fixtures/startup-hook-script --html review.html
 node bin/repo-xray.js fixtures/invisible-ink --html review.html
@@ -28,13 +59,6 @@ Example terminal output from the session-hook fixture:
 .claude/settings.json
   8  HIGH  claude-settings  SessionStart hook launches a command.
                  "command": "echo pwned"
-```
-
-When the package is available in a trusted npm installation or registry, invoke it from a trusted working directory. A first-time `npx` package download requires network access. The local scanner itself makes no network requests.
-
-```sh
-npx repo-xray ./candidate
-npx repo-xray https://github.com/github/codeql-action --json
 ```
 
 A GitHub URL selects an anonymous, shallow clone of the default branch. Git runs with an isolated home and configuration, disabled credential helpers and prompting, empty hooks and template directories, and disabled submodules and LFS smudging. The temporary checkout is removed after scanning, including on failure.
@@ -84,7 +108,7 @@ The offline HTML report shows the verdict, score gauge and severity counts above
 The CommonJS API returns the same report synchronously:
 
 ```js
-const { scan } = require('repo-xray');
+const { scan } = require('@sameedev-bit/repo-xray');
 const report = scan('./candidate', { ignore: ['generated'] });
 console.log(report.verdict, report.counts);
 ```
@@ -102,11 +126,13 @@ Regenerate all three HTML reports from the checkout with `node scripts/render-re
 
 ## GitHub Action
 
-Use an independently trusted copy of the scanner. Replace `OWNER` with the owner of your trusted repo-xray copy. The example references the `v0.1.0` tag. To pin an exact revision, use the full commit SHA you reviewed. The checkout step fetches the candidate, and the composite action scans it using Node from the runner. Set `sarif` to `true` to upload results to GitHub code scanning. SARIF targets must be inside the checkout. A completed scan remains eligible for upload when its findings fail the threshold.
+**Repo X-ray Agent Trap Scan** scans the checked-out repository using Node.js 18+ on the runner. This workflow scans pull requests, fails on a BLOCKED verdict, and uploads the report to GitHub code scanning. For an immutable Action reference, pin the full commit SHA you reviewed.
 
 ```yaml
 name: Scan repository
 on: [pull_request]
+permissions:
+  contents: read
 jobs:
   inspect:
     runs-on: ubuntu-latest
@@ -114,24 +140,39 @@ jobs:
       contents: read
       security-events: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - uses: OWNER/repo-xray@v0.1.0
+      - uses: Sameedev-bit/repo-xray@v0.2.0
+        id: xray
         with:
           path: .
           fail-on: blocked
           sarif: 'true'
 ```
 
-Uploading requires code scanning to be available for the repository and a workflow with upload permission. Leave `sarif` at its default of `false` for a local-only scan step. [GitHub SARIF upload documentation](https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/integrate-with-existing-tools/upload-sarif-file)
+| Input | Default | Effect |
+| --- | --- | --- |
+| `path` | `.` | Directory to scan, relative to the workspace or absolute. SARIF requires a target inside the checkout. |
+| `fail-on` | `blocked` | Fail on BLOCKED (`blocked`), WARN or BLOCKED (`warn`), or only on errors (`never`). |
+| `sarif` | `false` | Set to `true` to write SARIF and upload it to GitHub code scanning. |
+| `ignore` | Empty | Skip files or directories relative to `path`. Separate entries with commas or newlines. Absolute paths and `..` components are rejected. |
+
+| Output | Value |
+| --- | --- |
+| `verdict` | `CLEAN`, `WARN` or `BLOCKED`. |
+| `score` | Scan score from 0 to 100. |
+| `findings` | Total number of findings across all severities. |
+| `sarif` | Path to the generated SARIF file on the runner, or empty when disabled. |
+
+Access outputs in later steps with expressions such as `${{ steps.xray.outputs.verdict }}`. A completed scan produces outputs and remains eligible for upload even when findings fail the threshold. Uploading requires code scanning to be available for the repository and a workflow with upload permission. For a scan without an upload, use the default `sarif` setting and grant only `contents: read`. [GitHub SARIF upload documentation](https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/integrate-with-existing-tools/upload-sarif-file)
 
 ## Agent hooks
 
 The POSIX shell examples require a trusted installation of `repo-xray` on PATH. Keep the wrappers and their configuration outside the candidate repository.
 
 - **Codex** — `sh examples/hooks/codex-checked.sh ./candidate` scans first and starts Codex only if the check passes. [Wrapper](examples/hooks/codex-checked.sh)
-- **Claude Code** — copy the PreToolUse script to a trusted executable location. Register it in user settings as below, replacing the placeholder command with the installed path. Exit 2 denies the pending tool call on a blocked scan or scan error. PreToolUse runs after session startup, so use the standalone pre-open scan to inspect startup hooks. [Hook script](examples/hooks/claude-pretool.sh) · [Claude Code hook reference](https://code.claude.com/docs/en/hooks)
+- **Claude Code** — copy `examples/hooks/claude-pretool.sh` to a trusted directory on PATH, make it executable with `chmod +x`, and register it in user settings as shown below. Exit 2 denies the pending tool call on a blocked scan or scan error. PreToolUse runs after session startup, so use the standalone pre-open scan to inspect startup hooks. [Hook script](examples/hooks/claude-pretool.sh) · [Claude Code hook reference](https://code.claude.com/docs/en/hooks)
 
 ```json
 {
@@ -139,7 +180,7 @@ The POSIX shell examples require a trusted installation of `repo-xray` on PATH. 
     "PreToolUse": [{
       "hooks": [{
         "type": "command",
-        "command": "trusted-repo-xray-pretool"
+        "command": "claude-pretool.sh"
       }]
     }]
   }
@@ -161,4 +202,4 @@ npm test
 npm run self-scan
 ```
 
-Tests compare both the API and the CLI against all 11 fixture expectations. The self-scan excludes the intentional trap fixtures and test inputs. The test suite exercises GitHub clone handling offline and substitutes a recorder for the report opener.
+Tests compare both the API and the CLI against all 11 fixture expectations. The self-scan excludes intentional trap fixtures, test inputs and local reference material in `.refs/`. The test suite exercises GitHub clone handling offline and substitutes a recorder for the report opener.

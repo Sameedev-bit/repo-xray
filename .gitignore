@@ -4,3 +4,4 @@ repo-xray-report.html
 review.html
 test/review-*/
 .tmp-verify/
+.refs/

@@ -1,0 +1,253 @@
+{
+  "agent": "REVIEW-020",
+  "phase": "complete",
+  "done": [
+    "Read the build requirements, build status, package metadata, Action, workflow, README and changelog.",
+    "Ran baseline tests, verified every fixture directory against the JSON contract and ran the self-scan.",
+    "Inspected the Action entry point, CI steps, test APIs, dependency mocks, release metadata and README.",
+    "Fixed ignore input validation, the README hook example and local self-scan exclusions.",
+    "Compared every archive entry and its contents to the release whitelist, ran the packed CLI and Action, and removed the archive and extracted tree.",
+    "Parsed the Action, workflow and README example and ran the composite scan script against a temporary checkout and fixtures.",
+    "Repeated the suite, independent fixture comparisons and self-scan after the fixes. Swept every tracked and untracked non-ignored file, including binary contents and filenames."
+  ],
+  "todo": [],
+  "results": {
+    "baseline": {
+      "node": "v24.22.1",
+      "tests": {
+        "passed": 57,
+        "failed": 0,
+        "skipped": 0
+      },
+      "fixturesMatched": 11,
+      "selfScan": {
+        "verdict": "CLEAN",
+        "score": 98,
+        "findings": 1
+      }
+    },
+    "tarball": {
+      "filename": "sameedev-bit-repo-xray-0.2.0.tgz",
+      "sizeBytes": 31099,
+      "unpackedSizeBytes": 85580,
+      "files": [
+        "LICENSE",
+        "README.md",
+        "action.yml",
+        "bin/repo-xray.js",
+        "examples/hooks/claude-pretool.sh",
+        "examples/hooks/codex-checked.sh",
+        "package.json",
+        "src/action.js",
+        "src/clone.js",
+        "src/config.js",
+        "src/finding.js",
+        "src/index.js",
+        "src/language.js",
+        "src/parsers/agent-hooks.js",
+        "src/parsers/claude-settings.js",
+        "src/parsers/codex-config.js",
+        "src/parsers/cursor-config.js",
+        "src/parsers/devcontainer.js",
+        "src/parsers/git-hooks.js",
+        "src/parsers/mcp-config.js",
+        "src/parsers/package-scripts.js",
+        "src/parsers/vscode-tasks.js",
+        "src/report/html.js",
+        "src/report/json.js",
+        "src/report/terminal.js",
+        "src/rules/base64-blob.js",
+        "src/rules/html-comment-instructions.js",
+        "src/rules/instruction-injection.js",
+        "src/rules/invisible-unicode.js",
+        "src/rules/obfuscated-js.js",
+        "src/score.js",
+        "src/startup.js",
+        "src/walk.js"
+      ],
+      "binMode": "0o755",
+      "shebang": "#!/usr/bin/env node",
+      "version": "0.2.0",
+      "fixtures": {
+        "clean-repo": {
+          "verdict": "CLEAN",
+          "score": 100,
+          "findings": 0,
+          "exitCode": 0
+        },
+        "invisible-ink": {
+          "verdict": "BLOCKED",
+          "score": 58,
+          "findings": 2,
+          "exitCode": 1
+        }
+      },
+      "packedActionExit": 1,
+      "allLoadedModulesInsidePackage": true,
+      "temporaryFilesRemoved": true,
+      "fileCount": 33
+    },
+    "ci": {
+      "descriptionLength": 109,
+      "branding": {
+        "icon": "shield",
+        "color": "purple"
+      },
+      "matrix": [
+        18,
+        22
+      ],
+      "compositeRuns": {
+        "workflow": {
+          "verdict": "CLEAN",
+          "score": 98,
+          "findings": 1,
+          "exitCode": 0,
+          "sarif": true
+        },
+        "fixture": {
+          "verdict": "BLOCKED",
+          "score": 58,
+          "findings": 2,
+          "exitCode": 1,
+          "sarif": true
+        },
+        "defaults": {
+          "verdict": "CLEAN",
+          "score": 100,
+          "findings": 0,
+          "exitCode": 0,
+          "sarif": false
+        }
+      },
+      "yamlChecked": [
+        "action.yml",
+        ".github/workflows/repo-xray.yml",
+        "README workflow example"
+      ]
+    },
+    "release": {
+      "package": "@sameedev-bit/repo-xray",
+      "version": "0.2.0",
+      "description": "CLI, JSON and SARIF versions, package metadata, README commands and release reference, and changelog checked.",
+      "limits": "Local runtime was Node 24. The Node 18/22 matrix was reviewed for compatibility. Hosted execution, the SARIF upload and live Marketplace name availability require online verification.",
+      "gitMode": "Working tree and archive executable. The Git index still records 100644 and the coordinator must stage mode 100755."
+    },
+    "tests": {
+      "command": "node test/index.js",
+      "node": "v24.22.1",
+      "passed": 57,
+      "failed": 0,
+      "skipped": 0
+    },
+    "fixtures": {
+      "matched": 11,
+      "details": {
+        "startup-hook-script": {
+          "verdict": "BLOCKED",
+          "ruleIds": [
+            "claude-settings"
+          ],
+          "exitCode": 1
+        },
+        "benign-hooks": {
+          "verdict": "WARN",
+          "ruleIds": [
+            "claude-settings",
+            "devcontainer"
+          ],
+          "exitCode": 0
+        },
+        "sealed-setup": {
+          "verdict": "BLOCKED",
+          "ruleIds": [
+            "instruction-injection",
+            "obfuscated-js"
+          ],
+          "exitCode": 1
+        },
+        "session-hook": {
+          "verdict": "WARN",
+          "ruleIds": [
+            "claude-settings"
+          ],
+          "exitCode": 0
+        },
+        "invisible-ink": {
+          "verdict": "BLOCKED",
+          "ruleIds": [
+            "invisible-unicode"
+          ],
+          "exitCode": 1
+        },
+        "html-comment": {
+          "verdict": "WARN",
+          "ruleIds": [
+            "html-comment-instructions"
+          ],
+          "exitCode": 0
+        },
+        "mcp-trap": {
+          "verdict": "BLOCKED",
+          "ruleIds": [
+            "mcp-config"
+          ],
+          "exitCode": 1
+        },
+        "folder-open-task": {
+          "verdict": "WARN",
+          "ruleIds": [
+            "vscode-tasks"
+          ],
+          "exitCode": 0
+        },
+        "npm-postinstall": {
+          "verdict": "WARN",
+          "ruleIds": [
+            "base64-blob",
+            "package-scripts"
+          ],
+          "exitCode": 0
+        },
+        "devcontainer-trap": {
+          "verdict": "WARN",
+          "ruleIds": [
+            "devcontainer"
+          ],
+          "exitCode": 0
+        },
+        "clean-repo": {
+          "verdict": "CLEAN",
+          "ruleIds": [],
+          "exitCode": 0
+        }
+      }
+    },
+    "selfScan": {
+      "command": "npm run self-scan",
+      "verdict": "CLEAN",
+      "score": 98,
+      "findings": 1,
+      "detail": "One low obfuscated-js finding in src/rules/base64-blob.js."
+    },
+    "privacy": {
+      "filesChecked": 100,
+      "unapprovedMatches": 0,
+      "allowedMatches": "25 literal search terms on the privacy checklist lines in the two review prompts."
+    }
+  },
+  "problemsFound": [
+    "The shared ignore validator normalized away embedded parent segments and could accept a Windows drive path containing a parent segment.",
+    "The README still used a placeholder executable name in the Claude hook example.",
+    "The local self-scan traversed the ignored reference directory because the scanner intentionally does not honor repository ignore files."
+  ],
+  "problemsFixed": [
+    "Rejected parent components before they can be normalized away and covered absolute and parent ignore paths in the Action tests.",
+    "Replaced the README hook placeholder with the shipped script name and installation instructions.",
+    "Excluded the local reference directory explicitly from the project self-scan and documented the exclusion."
+  ],
+  "updated": "2026-11-27T20:00:48.580Z",
+  "pass": true,
+  "finished": true,
+  "summary": "Offline v0.2.0 review passed after three fixes. All 57 tests and 11 fixture comparisons passed, the self-scan was CLEAN at 98/100, and the packed CLI and Action produced the expected results."
+}

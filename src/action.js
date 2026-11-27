@@ -2,27 +2,37 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { main, errorMessage } = require('../bin/repo-xray');
+const { writeReport, errorMessage } = require('../bin/repo-xray');
+const { scan } = require('./index');
+const { sarif } = require('./report/json');
+const { failingVerdicts } = require('./score');
 const { localDirectory } = require('./walk');
 
 function run(env) {
   try {
     const workspace = fs.realpathSync(env.GITHUB_WORKSPACE);
     const target = localDirectory(path.resolve(workspace, env.SCAN_TARGET));
-    const args = [target, '--quiet', '--fail-on', env.SCAN_THRESHOLD];
-    if (env.WANT_SARIF === 'false') return main(args);
-    if (env.WANT_SARIF !== 'true') throw Error('The sarif input must be true or false');
+    const failures = failingVerdicts(env.SCAN_THRESHOLD);
+    const ignore = (env.SCAN_IGNORE || '').split(/[,\n]/).map(item => item.trim()).filter(Boolean);
+    if (!['true', 'false'].includes(env.WANT_SARIF)) throw Error('The sarif input must be true or false');
 
-    const relative = path.relative(workspace, target);
-    if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
-      throw Error('SARIF locations require a target inside the checked-out workspace');
+    let output = '';
+    let prefix = '';
+    if (env.WANT_SARIF === 'true') {
+      const relative = path.relative(workspace, target);
+      if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
+        throw Error('SARIF locations require a target inside the checked-out workspace');
+      }
+      if (relative) prefix = relative.split(path.sep).join('/') + '/';
+      output = path.join(env.RUNNER_TEMP, 'repo-xray-' + randomUUID() + '.sarif');
     }
-    const prefix = relative ? relative.split(path.sep).join('/') + '/' : '';
-    const output = path.join(env.RUNNER_TEMP, 'repo-xray-' + randomUUID() + '.sarif');
-    const code = main([...args, '--sarif', output], prefix);
-    // Both passing and threshold-failing scans produce a complete report.
-    fs.appendFileSync(env.GITHUB_OUTPUT, 'sarif=' + output + '\n');
-    return code;
+    const report = scan(target, { ignore });
+    if (output) writeReport(output, sarif(report, prefix));
+    fs.appendFileSync(env.GITHUB_OUTPUT, [
+      'verdict=' + report.verdict, 'score=' + report.score,
+      'findings=' + report.findings.length, 'sarif=' + output
+    ].join('\n') + '\n');
+    return Number(failures.includes(report.verdict));
   } catch (error) {
     console.error(errorMessage(error));
     return 2;

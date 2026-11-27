@@ -9,8 +9,9 @@ function isMarker(rel) {
   return ignoreMarker.test(name) && (/repo[-_.]?xray/i.test(name) || /(?:^|\/)\.repo-xray\//i.test(rel));
 }
 function prefix(value) {
-  const p = path.posix.normalize(value.replace(/\\/g, '/')).replace(/\/$/, '');
-  if (!p || p === '.' || p === '..' || p.startsWith('../') || /^(?:\/|[A-Za-z]:)/.test(p)) {
+  const input = value.replace(/\\/g, '/');
+  const p = path.posix.normalize(input).replace(/\/$/, '');
+  if (!p || p === '.' || input.split('/').includes('..') || /^(?:\/|[A-Za-z]:)/.test(p)) {
     throw Error('Ignore paths must name a relative file or directory');
   }
   return p;

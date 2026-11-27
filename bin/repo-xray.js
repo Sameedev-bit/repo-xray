@@ -10,7 +10,7 @@ const { version } = require('../package.json');
 const { terminal } = require('../src/report/terminal');
 const { json, sarif } = require('../src/report/json');
 const { html } = require('../src/report/html');
-const { weights } = require('../src/score');
+const { weights, failingVerdicts } = require('../src/score');
 const { reveal } = require('../src/finding');
 
 const help = 'repo-xray <path-or-github-url> [options]\n' +
@@ -47,7 +47,7 @@ function parse(args) {
   }
   if (opts.help || opts.version) return opts;
   if (!opts.target) throw Error('Missing target. Use --help for usage.');
-  if (!['blocked','warn','never'].includes(opts.failOn)) throw Error('Invalid --fail-on level');
+  opts.failingVerdicts = failingVerdicts(opts.failOn);
   if (opts.minSeverity && !Object.hasOwn(weights, opts.minSeverity)) throw Error('Invalid --min-severity level');
   if (opts.open) opts.html ||= 'repo-xray-report.html';
   if (opts.open && !/\.html?$/i.test(opts.html)) throw Error('--open requires an HTML filename');
@@ -86,7 +86,7 @@ function main(args, sarifPrefix = '') {
   if (opts.open) openReport(opts.html);
   if (opts.json) console.log(json(report));
   else if (!opts.quiet) console.log(terminal(report, opts));
-  return Number(opts.failOn !== 'never' && (report.verdict === 'BLOCKED' || opts.failOn === 'warn' && report.verdict === 'WARN'));
+  return Number(opts.failingVerdicts.includes(report.verdict));
 }
 function errorMessage(error) {
   return 'repo-xray: ' + reveal(error.syscall ? (error.code + ' during ' + error.syscall) : error.message);
@@ -98,4 +98,4 @@ if (require.main === module) {
     process.exitCode = 2;
   }
 }
-module.exports = { parse, main, errorMessage };
+module.exports = { parse, main, errorMessage, writeReport };
