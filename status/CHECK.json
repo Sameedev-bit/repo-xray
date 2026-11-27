@@ -1,236 +1,204 @@
 {
   "agent": "CHECK",
-  "phase": "Inspecting offline reports",
+  "phase": "Complete",
   "done": [
-    "Read the contract, security review, README and FIX handoff; inventoried the working tree and 11 expected fixtures.",
-    "Ran the baseline suite and project self-scan. Each fixture was scanned by a separate CLI invocation and compared against the manifest.",
-    "Swept all Git-tracked and untracked data and filenames, removed literal privacy search samples and checked the explicit publication exceptions.",
-    "Updated the README Action and repository references and both local posting drafts. Generated the two offline HTML reports from relative fixture targets."
+    "Read the contract, review, README and FIX record. Replaced the stale CHECK status.",
+    "Ran the test suite, each fixture through the CLI, the self-scan and the worktree privacy sweep before and after report generation.",
+    "Regenerated the two HTML reports from relative fixture targets. Checked file links, report content and the requested browser fallback.",
+    "Verified the existing README repository URL, v0.1.0 Action reference and links in both local posting drafts.",
+    "Verified the repository-local Git identity, attempted staging and removed temporary files and browser profiles."
   ],
-  "todo": [
-    "Check the report structure, evidence, rendered output if available and fixture contents.",
-    "Repeat tests, fixture CLI comparisons, self-scan and privacy checks on the final tree.",
-    "Verify local author and record the commit outcome."
-  ],
+  "todo": [],
   "results": {
-    "baseline": {
-      "tests": {
-        "pass": 51,
-        "fail": 0,
-        "skip": 1
-      },
-      "fixtures": "11/11 matched",
-      "selfScan": {
-        "verdict": "CLEAN",
-        "score": 98,
-        "exitCode": 0
-      }
+    "summary": "52 tests passed. All 11 fixtures matched. The project scored CLEAN at 98/100 and the privacy sweep passed. Both HTML reports are available. The sandbox prevented PNG rendering and Git staging.",
+    "tests": {
+      "command": "node test/index.js",
+      "platform": "Linux",
+      "node": "v24.22.1",
+      "pass": 52,
+      "fail": 0,
+      "skip": 0,
+      "exitCode": 0
     },
+    "fixtureComparison": "Compared every fixture directory with EXPECTED.json, including the complete set of rule IDs. The default expected exit is 1 for BLOCKED and 0 otherwise. Both runs matched. The startup hook produced one critical claude-settings finding at line 6 for repository script execution and redirected output.",
     "fixtures": [
       {
         "fixture": "benign-hooks",
         "expected": "WARN",
         "actual": "WARN",
         "score": 84,
-        "expectedExit": 0,
         "exitCode": 0,
-        "critical": 0,
-        "expectedRules": [
+        "ruleIds": [
           "claude-settings",
           "devcontainer"
         ],
-        "actualRules": [
-          "claude-settings",
-          "devcontainer"
-        ],
-        "match": true
+        "critical": 0
       },
       {
         "fixture": "clean-repo",
         "expected": "CLEAN",
         "actual": "CLEAN",
         "score": 100,
-        "expectedExit": 0,
         "exitCode": 0,
-        "critical": 0,
-        "expectedRules": [],
-        "actualRules": [],
-        "match": true
+        "ruleIds": [],
+        "critical": 0
       },
       {
         "fixture": "devcontainer-trap",
         "expected": "WARN",
         "actual": "WARN",
         "score": 80,
-        "expectedExit": 0,
         "exitCode": 0,
-        "critical": 0,
-        "expectedRules": [
+        "ruleIds": [
           "devcontainer"
         ],
-        "actualRules": [
-          "devcontainer"
-        ],
-        "match": true
+        "critical": 0
       },
       {
         "fixture": "folder-open-task",
         "expected": "WARN",
         "actual": "WARN",
         "score": 80,
-        "expectedExit": 0,
         "exitCode": 0,
-        "critical": 0,
-        "expectedRules": [
+        "ruleIds": [
           "vscode-tasks"
         ],
-        "actualRules": [
-          "vscode-tasks"
-        ],
-        "match": true
+        "critical": 0
       },
       {
         "fixture": "html-comment",
         "expected": "WARN",
         "actual": "WARN",
         "score": 80,
-        "expectedExit": 0,
         "exitCode": 0,
-        "critical": 0,
-        "expectedRules": [
+        "ruleIds": [
           "html-comment-instructions"
         ],
-        "actualRules": [
-          "html-comment-instructions"
-        ],
-        "match": true
+        "critical": 0
       },
       {
         "fixture": "invisible-ink",
         "expected": "BLOCKED",
         "actual": "BLOCKED",
         "score": 58,
-        "expectedExit": 1,
         "exitCode": 1,
-        "critical": 1,
-        "expectedRules": [
+        "ruleIds": [
           "invisible-unicode"
         ],
-        "actualRules": [
-          "invisible-unicode"
-        ],
-        "match": true
+        "critical": 1
       },
       {
         "fixture": "mcp-trap",
         "expected": "BLOCKED",
         "actual": "BLOCKED",
         "score": 40,
-        "expectedExit": 1,
         "exitCode": 1,
-        "critical": 0,
-        "expectedRules": [
+        "ruleIds": [
           "mcp-config"
         ],
-        "actualRules": [
-          "mcp-config"
-        ],
-        "match": true
+        "critical": 0
       },
       {
         "fixture": "npm-postinstall",
         "expected": "WARN",
         "actual": "WARN",
         "score": 72,
-        "expectedExit": 0,
         "exitCode": 0,
-        "critical": 0,
-        "expectedRules": [
+        "ruleIds": [
           "base64-blob",
           "package-scripts"
         ],
-        "actualRules": [
-          "base64-blob",
-          "package-scripts"
-        ],
-        "match": true
+        "critical": 0
       },
       {
         "fixture": "sealed-setup",
         "expected": "BLOCKED",
         "actual": "BLOCKED",
         "score": 18,
-        "expectedExit": 1,
         "exitCode": 1,
-        "critical": 2,
-        "expectedRules": [
+        "ruleIds": [
           "instruction-injection",
           "obfuscated-js"
         ],
-        "actualRules": [
-          "instruction-injection",
-          "obfuscated-js"
-        ],
-        "match": true
+        "critical": 2
       },
       {
         "fixture": "session-hook",
         "expected": "WARN",
         "actual": "WARN",
         "score": 80,
-        "expectedExit": 0,
         "exitCode": 0,
-        "critical": 0,
-        "expectedRules": [
+        "ruleIds": [
           "claude-settings"
         ],
-        "actualRules": [
-          "claude-settings"
-        ],
-        "match": true
+        "critical": 0
       },
       {
         "fixture": "startup-hook-script",
         "expected": "BLOCKED",
         "actual": "BLOCKED",
         "score": 60,
-        "expectedExit": 1,
         "exitCode": 1,
-        "critical": 1,
-        "expectedRules": [
+        "ruleIds": [
           "claude-settings"
         ],
-        "actualRules": [
-          "claude-settings"
-        ],
-        "match": true
+        "critical": 1
       }
     ],
-    "privacyBaseline": {
-      "files": 80,
-      "flaggedFile": "prompts/CHECK.md",
-      "unapprovedMatches": 16
+    "selfScan": {
+      "command": "npm run self-scan",
+      "verdict": "CLEAN",
+      "score": 98,
+      "filesScanned": 61,
+      "counts": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 1,
+        "info": 0
+      },
+      "finding": "obfuscated-js at src/rules/base64-blob.js line 8",
+      "exitCode": 0
     },
-    "reports": {
+    "privacy": {
+      "pass": true,
+      "files": 82,
+      "unapprovedMatches": 0,
+      "scope": "Checked filenames and content from a full worktree walk reconciled with Git's tracked and untracked inventory. Included hidden and ignored files. Reviewed case-insensitive identity, handle, email, sync-folder, credential and absolute user-path candidates, plus attribution and public URL references.",
+      "allowances": "Only the approved project author email and public project references matched identity checks. The license names the project contributors.",
+      "fixtures": "Inspected all fixture scripts, command arguments and hidden text as data. Effects are output-only or no-ops. Decoded Unicode tags, base64 and hex contain demonstration text. Every fixture URL uses example.invalid."
+    },
+    "screenshots": {
       "html": [
         "docs/screenshots/sealed-setup.html",
         "docs/screenshots/startup-hook.html"
       ],
       "png": [],
-      "browser": "Edge and Chrome denied renderer IPC. Headless Firefox is being checked."
+      "totalBytes": 20423,
+      "hostPathsFound": 0,
+      "markupReview": "Checked the BLOCKED verdicts, score gauges (18 and 60), severity groups, file trees and numbered, highlighted evidence. Verified 22 revealed code-point labels and the decoded sentence in a temporary invisible-ink report.",
+      "visualInspection": "Unavailable. Both Google Chrome runs for each report, including the single-process and no-zygote retry with fresh profiles, failed at a denied Crashpad socket option. Disabling crash reporting reached a denied socket shutdown. The installed Chromium browser and Chromium Headless Shell also failed before rendering. Retained the HTML files."
+    },
+    "publication": {
+      "readme": "The public repository URL and v0.1.0 Action reference were already correct. Both relative HTML report links resolve.",
+      "posting": "The X and Reddit drafts each already contained the public repository link."
+    },
+    "commit": {
+      "sha": null,
+      "status": "uncommitted",
+      "localIdentityVerified": true,
+      "reason": "git add -A exited 128 because the read-only .git mount prevented creation of .git/index.lock."
     }
   },
   "problemsFound": [
-    "The checked-in verification prompt repeats private search examples and publication identifiers.",
-    "The benign fixture invokes a package runner and an installer if its automation is activated.",
-    "The MCP demonstration referenced a missing package through an offline package runner. Its safety depended on the package remaining absent.",
-    "Edge and Chrome failed before rendering, with access denied on browser IPC."
+    "The prior CHECK record was stale.",
+    "Sandbox socket restrictions prevented screenshot capture and pixel-level visual review.",
+    "The read-only Git metadata mount blocked staging and committing."
   ],
   "problemsFixed": [
-    "Generalized the sensitive examples in the saved CHECK brief. The required public references are allowed only in the two publication documents.",
-    "Changed the benign automation to version-only formatter and linter commands. The offline MCP version query retains its confirmation flag with no package operand."
+    "Replaced the stale record with independent Linux results."
   ],
-  "updated": "2026-11-27T16:04:49.027Z",
-  "pass": false,
-  "finished": false
+  "updated": "2026-11-27T16:17:28.918Z",
+  "pass": true,
+  "finished": true
 }
