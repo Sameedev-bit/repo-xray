@@ -6,7 +6,7 @@ function reveal(value) {
 }
 
 const lineCache = new WeakMap();
-function finding(file, ruleId, category, severity, offset, message, hidden) {
+function finding(file, ruleId, category, severity, offset, message, hidden, length) {
   let starts = lineCache.get(file);
   if (!starts) {
     starts = [0];
@@ -20,11 +20,34 @@ function finding(file, ruleId, category, severity, offset, message, hidden) {
     else lo = mid;
   }
   const start = starts[lo];
-  const from = Math.max(start, offset - 48);
-  const evidence = reveal(file.text.slice(from, from + 200).split(/\r?\n/, 1)[0]).slice(0, 200);
+  // Bound the encoded prefix as well as the source window, so an invisible
+  // prefix cannot consume the space needed for the matched text.
+  let from = offset;
+  let prefixLength = 0;
+  while (from > start && prefixLength < 48) {
+    let prev = from - 1;
+    if (prev > start && /[\uDC00-\uDFFF]/.test(file.text[prev]) && /[\uD800-\uDBFF]/.test(file.text[prev - 1])) prev--;
+    prefixLength += reveal(file.text.slice(prev, from)).length;
+    from = prev;
+  }
+  const end = Math.min(starts[lo + 1] ?? file.text.length, from + 202);
+  const matchLength = length ?? (/^[\w.-]+/u.exec(file.text.slice(offset, offset + 200))?.[0].length || 1);
+  let evidence = '', markedEnd = prefixLength;
+  const glyphs = [];
+  for (let pos = from; pos < end;) {
+    const ch = String.fromCodePoint(file.text.codePointAt(pos));
+    if (ch === '\r' || ch === '\n') break;
+    const token = reveal(ch);
+    if (evidence.length + token.length > 200) break;
+    if (ch !== token) glyphs.push(evidence.length);
+    evidence += token;
+    if (pos < offset + matchLength) markedEnd = evidence.length;
+    pos += ch.length;
+  }
   return { ruleId, severity, file: file.relPath, line: lo + 1,
-    column: offset - start + 1, message, evidence, category,
-    ...(hidden ? { hidden: hidden.slice(0, 512) } : {}) };
+    column: offset - start + 1, message, evidence, evidenceSpan: [prefixLength, markedEnd], category,
+    ...(glyphs.length ? { glyphs } : {}),
+    ...(hidden ? { hidden: hidden.slice(0, 512).replace(/[\uD800-\uDBFF]$/, '') } : {}) };
 }
 
 module.exports = { finding, reveal };

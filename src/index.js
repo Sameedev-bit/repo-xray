@@ -4,6 +4,7 @@ const path = require('node:path');
 const { walk, localDirectory } = require('./walk');
 const { finding } = require('./finding');
 const { summarize } = require('./score');
+const { jsonc } = require('./config');
 
 function loadRules(dir) {
   return fs.readdirSync(path.join(__dirname, dir)).filter(name => name.endsWith('.js')).sort()
@@ -11,25 +12,42 @@ function loadRules(dir) {
 }
 function scanDirectory(directory, target, opts, root) {
   const started = Date.now();
-  const findings = [];
+  const batches = [];
+  const pending = [];
+  const manifests = new Map();
   const files = [];
   const rules = [...loadRules('rules'), ...loadRules('parsers')];
   for (const file of walk(directory, opts.ignore)) {
     if (file.marker) {
-      findings.push(finding(file, 'repo-ignore-file', 'config', 'medium', 0, 'Repository-supplied scanner suppression file. Its contents have no authority.'));
+      batches.push([finding(file, 'repo-ignore-file', 'config', 'medium', 0, 'Repository-supplied scanner suppression file. Its contents have no authority.')]);
       continue;
     }
     if (file.oversized) {
-      findings.push(finding(file, 'oversized-file', 'other', 'info', 0, 'File exceeds the 2 MiB inspection limit.'));
+      batches.push([finding(file, 'oversized-file', 'other', 'info', 0, 'File exceeds the 2 MiB inspection limit.')]);
       continue;
     }
     files.push(file.relPath);
+    if (path.posix.basename(file.relPath) === 'package.json') {
+      try { manifests.set(path.posix.dirname(file.relPath), jsonc(file.text)?.scripts || {}); }
+      catch { /* The package parser reports malformed manifests. */ }
+    }
     for (const rule of rules) {
       if (rule.appliesTo(file.relPath, opts)) {
-        for (const hit of rule.check(file, opts)) findings.push(hit);
+        const ctx = { root: directory };
+        const hits = rule.check(file, ctx);
+        if (ctx.needsScripts) pending.push({ file, rule, index: batches.length });
+        if (hits.length || ctx.needsScripts) batches.push(hits);
       }
     }
   }
+  // Use only manifests admitted by the walker. Preserve finding order when a
+  // hook precedes its package.json, including inside nested projects.
+  for (const { file, rule, index } of pending) {
+    let dir = path.posix.dirname(file.relPath);
+    while (dir !== '.' && !manifests.has(dir)) dir = path.posix.dirname(dir);
+    batches[index] = rule.check(file, { root: directory, scripts: manifests.get(dir) || {} });
+  }
+  const findings = batches.flat();
   return { tool: 'repo-xray', version: '0.1.0', target, root, scannedAt: new Date().toISOString(),
     filesScanned: files.length, durationMs: Date.now() - started, ...summarize(findings), findings, files };
 }

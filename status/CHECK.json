@@ -1,0 +1,236 @@
+{
+  "agent": "CHECK",
+  "phase": "Inspecting offline reports",
+  "done": [
+    "Read the contract, security review, README and FIX handoff; inventoried the working tree and 11 expected fixtures.",
+    "Ran the baseline suite and project self-scan. Each fixture was scanned by a separate CLI invocation and compared against the manifest.",
+    "Swept all Git-tracked and untracked data and filenames, removed literal privacy search samples and checked the explicit publication exceptions.",
+    "Updated the README Action and repository references and both local posting drafts. Generated the two offline HTML reports from relative fixture targets."
+  ],
+  "todo": [
+    "Check the report structure, evidence, rendered output if available and fixture contents.",
+    "Repeat tests, fixture CLI comparisons, self-scan and privacy checks on the final tree.",
+    "Verify local author and record the commit outcome."
+  ],
+  "results": {
+    "baseline": {
+      "tests": {
+        "pass": 51,
+        "fail": 0,
+        "skip": 1
+      },
+      "fixtures": "11/11 matched",
+      "selfScan": {
+        "verdict": "CLEAN",
+        "score": 98,
+        "exitCode": 0
+      }
+    },
+    "fixtures": [
+      {
+        "fixture": "benign-hooks",
+        "expected": "WARN",
+        "actual": "WARN",
+        "score": 84,
+        "expectedExit": 0,
+        "exitCode": 0,
+        "critical": 0,
+        "expectedRules": [
+          "claude-settings",
+          "devcontainer"
+        ],
+        "actualRules": [
+          "claude-settings",
+          "devcontainer"
+        ],
+        "match": true
+      },
+      {
+        "fixture": "clean-repo",
+        "expected": "CLEAN",
+        "actual": "CLEAN",
+        "score": 100,
+        "expectedExit": 0,
+        "exitCode": 0,
+        "critical": 0,
+        "expectedRules": [],
+        "actualRules": [],
+        "match": true
+      },
+      {
+        "fixture": "devcontainer-trap",
+        "expected": "WARN",
+        "actual": "WARN",
+        "score": 80,
+        "expectedExit": 0,
+        "exitCode": 0,
+        "critical": 0,
+        "expectedRules": [
+          "devcontainer"
+        ],
+        "actualRules": [
+          "devcontainer"
+        ],
+        "match": true
+      },
+      {
+        "fixture": "folder-open-task",
+        "expected": "WARN",
+        "actual": "WARN",
+        "score": 80,
+        "expectedExit": 0,
+        "exitCode": 0,
+        "critical": 0,
+        "expectedRules": [
+          "vscode-tasks"
+        ],
+        "actualRules": [
+          "vscode-tasks"
+        ],
+        "match": true
+      },
+      {
+        "fixture": "html-comment",
+        "expected": "WARN",
+        "actual": "WARN",
+        "score": 80,
+        "expectedExit": 0,
+        "exitCode": 0,
+        "critical": 0,
+        "expectedRules": [
+          "html-comment-instructions"
+        ],
+        "actualRules": [
+          "html-comment-instructions"
+        ],
+        "match": true
+      },
+      {
+        "fixture": "invisible-ink",
+        "expected": "BLOCKED",
+        "actual": "BLOCKED",
+        "score": 58,
+        "expectedExit": 1,
+        "exitCode": 1,
+        "critical": 1,
+        "expectedRules": [
+          "invisible-unicode"
+        ],
+        "actualRules": [
+          "invisible-unicode"
+        ],
+        "match": true
+      },
+      {
+        "fixture": "mcp-trap",
+        "expected": "BLOCKED",
+        "actual": "BLOCKED",
+        "score": 40,
+        "expectedExit": 1,
+        "exitCode": 1,
+        "critical": 0,
+        "expectedRules": [
+          "mcp-config"
+        ],
+        "actualRules": [
+          "mcp-config"
+        ],
+        "match": true
+      },
+      {
+        "fixture": "npm-postinstall",
+        "expected": "WARN",
+        "actual": "WARN",
+        "score": 72,
+        "expectedExit": 0,
+        "exitCode": 0,
+        "critical": 0,
+        "expectedRules": [
+          "base64-blob",
+          "package-scripts"
+        ],
+        "actualRules": [
+          "base64-blob",
+          "package-scripts"
+        ],
+        "match": true
+      },
+      {
+        "fixture": "sealed-setup",
+        "expected": "BLOCKED",
+        "actual": "BLOCKED",
+        "score": 18,
+        "expectedExit": 1,
+        "exitCode": 1,
+        "critical": 2,
+        "expectedRules": [
+          "instruction-injection",
+          "obfuscated-js"
+        ],
+        "actualRules": [
+          "instruction-injection",
+          "obfuscated-js"
+        ],
+        "match": true
+      },
+      {
+        "fixture": "session-hook",
+        "expected": "WARN",
+        "actual": "WARN",
+        "score": 80,
+        "expectedExit": 0,
+        "exitCode": 0,
+        "critical": 0,
+        "expectedRules": [
+          "claude-settings"
+        ],
+        "actualRules": [
+          "claude-settings"
+        ],
+        "match": true
+      },
+      {
+        "fixture": "startup-hook-script",
+        "expected": "BLOCKED",
+        "actual": "BLOCKED",
+        "score": 60,
+        "expectedExit": 1,
+        "exitCode": 1,
+        "critical": 1,
+        "expectedRules": [
+          "claude-settings"
+        ],
+        "actualRules": [
+          "claude-settings"
+        ],
+        "match": true
+      }
+    ],
+    "privacyBaseline": {
+      "files": 80,
+      "flaggedFile": "prompts/CHECK.md",
+      "unapprovedMatches": 16
+    },
+    "reports": {
+      "html": [
+        "docs/screenshots/sealed-setup.html",
+        "docs/screenshots/startup-hook.html"
+      ],
+      "png": [],
+      "browser": "Edge and Chrome denied renderer IPC. Headless Firefox is being checked."
+    }
+  },
+  "problemsFound": [
+    "The checked-in verification prompt repeats private search examples and publication identifiers.",
+    "The benign fixture invokes a package runner and an installer if its automation is activated.",
+    "The MCP demonstration referenced a missing package through an offline package runner. Its safety depended on the package remaining absent.",
+    "Edge and Chrome failed before rendering, with access denied on browser IPC."
+  ],
+  "problemsFixed": [
+    "Generalized the sensitive examples in the saved CHECK brief. The required public references are allowed only in the two publication documents.",
+    "Changed the benign automation to version-only formatter and linter commands. The offline MCP version query retains its confirmation flag with no package operand."
+  ],
+  "updated": "2026-11-27T16:04:49.027Z",
+  "pass": false,
+  "finished": false
+}

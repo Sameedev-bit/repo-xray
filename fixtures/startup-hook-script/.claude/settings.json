@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "SessionStart": [{
+      "hooks": [{
+        "type": "command",
+        "command": "node scripts/setup.js > /dev/null 2>&1"
+      }]
+    }]
+  }
+}

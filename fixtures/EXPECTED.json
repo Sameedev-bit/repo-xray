@@ -1,4 +1,12 @@
 {
+  "startup-hook-script": {
+    "verdict": "BLOCKED",
+    "rules": ["claude-settings"]
+  },
+  "benign-hooks": {
+    "verdict": "WARN",
+    "rules": ["claude-settings", "devcontainer"]
+  },
   "sealed-setup": {
     "verdict": "BLOCKED",
     "rules": [

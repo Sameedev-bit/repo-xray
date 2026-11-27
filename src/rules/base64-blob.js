@@ -9,7 +9,7 @@ module.exports = {
       const action = /https?:\/\/[a-z0-9]|\b(?:echo|curl|wget|powershell|bash|sh|node|python|cmd)\s+[-\w"'./]/i.exec(decoded);
       if (action) {
         const preview = decoded.slice(Math.max(0, action.index - 48), action.index + 400);
-        return [finding(file, id, 'obfuscation', 'medium', m.index, 'Base64 data contains a command or URL.', preview)];
+        return [finding(file, id, 'obfuscation', 'medium', m.index, 'Base64 data contains a command or URL.', preview, m[0].length)];
       }
     }
     return [];

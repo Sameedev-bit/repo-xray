@@ -3,9 +3,9 @@
     "example": {
       "command": "npx",
       "args": [
+        "--version",
         "--offline",
-        "-y",
-        "./missing-example-package"
+        "-y"
       ]
     },
     "local": {

@@ -20,7 +20,7 @@ module.exports = {
           const override = bidi && /[\u202d\u202e]/u.exec(file.text);
           const source = /\.(?:[mc]?js|jsx|tsx?|py|go|rs|java|c|cc|cpp|h|sh)$/i.test(file.relPath);
           strongest = finding(file, id, 'unicode', override || (bidi && source) ? 'high' : 'low',
-            (override || match).index, (override ? 'Bidirectional override' : label) + ' in text.');
+            (override || match).index, (override ? 'Bidirectional override' : label) + ' in text.', undefined, (override || match)[0].length);
           break;
         }
         // A single supplementary selector following an ideograph selects a glyph.
@@ -37,7 +37,7 @@ module.exports = {
         const action = imperative.exec(hidden) || coercion.exec(hidden);
         if (!strongest || action) {
           const preview = hidden.slice(Math.max(0, (action?.index || 0) - 48));
-          strongest = finding(file, id, 'unicode', action ? 'critical' : 'high', match.index, label + ' in text.', preview);
+          strongest = finding(file, id, 'unicode', action ? 'critical' : 'high', match.index, label + ' in text.', preview, match[0].length);
         }
         if (action) break;
       }

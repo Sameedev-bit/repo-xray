@@ -1,6 +1,7 @@
 'use strict';
 const { finding } = require('./finding');
 const { pipeline } = require('./language');
+const { startup, commandValue } = require('./startup');
 const entries = value => value && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value) : [];
 const list = value => Array.isArray(value) ? value : [];
 const atPath = suffix => p => p === suffix || p.endsWith('/' + suffix);
@@ -51,7 +52,7 @@ function jsonc(text, locations) {
 }
 
 function jsonRule(id, title, category, appliesTo, inspect) {
-  return { id, title, appliesTo, check(file) {
+  return { id, title, appliesTo, check(file, ctx) {
     let config;
     const locations = new WeakMap();
     try { config = jsonc(file.text, locations); }
@@ -61,20 +62,28 @@ function jsonRule(id, title, category, appliesTo, inspect) {
     }
     const hits = [];
     function add(owner, key, severity, message) {
-      hits.push(finding(file, id, category, severity, locations.get(owner)?.get(key) ?? 0, message));
+      const keyOffset = locations.get(owner)?.get(key) ?? 0;
+      const entry = /^"(?:\\.|[^"\\])*"\s*:\s*("((?:\\.|[^"\\])*)"|\[|\{)/.exec(file.text.slice(keyOffset, keyOffset + 4096));
+      // Point at the configured string, or the owning key for a structured value.
+      const offset = entry?.[2] ? keyOffset + entry[0].length - entry[1].length + 1 : keyOffset;
+      const length = entry?.[2]?.length || (typeof key === 'string' ? JSON.stringify(key).length : undefined);
+      hits.push(finding(file, id, category, severity, offset, message, undefined, length));
     }
-    inspect(config, add, file);
+    inspect(config, add, file, ctx);
     return hits;
   } };
 }
 
 const dangerous = cmd => pipeline.test(cmd) || /\b(?:node\s+(?:-e|--eval)|eval|powershell\s+-(?:enc|encodedcommand))\b/i.test(cmd);
-function hooks(config, add) {
+function hooks(config, add, ctx) {
   for (const [event, groups] of entries(config.hooks)) {
-    for (const group of list(groups)) {
+    for (const group of Array.isArray(groups) ? groups : [groups]) {
       for (const hook of group?.hooks ? list(group.hooks) : [group]) {
-        if (typeof hook?.command === 'string') {
-          add(hook, 'command', dangerous(hook.command) ? 'critical' : 'high', event + ' hook launches a command.');
+        for (const key of ['command','bash','powershell','windows','linux','osx']) {
+          const command = commandValue(hook?.[key], hook?.args);
+          if (!command.length) continue;
+          const { severity, message } = startup(command, ctx, event + ' hook launches a command.');
+          add(hook, key, severity, message);
         }
       }
     }

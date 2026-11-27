@@ -11,6 +11,7 @@ From this trusted source checkout, scan the included examples. No installation i
 ```sh
 node bin/repo-xray.js fixtures/clean-repo
 node bin/repo-xray.js fixtures/session-hook
+node bin/repo-xray.js fixtures/startup-hook-script --html review.html
 node bin/repo-xray.js fixtures/invisible-ink --html review.html
 ```
 
@@ -29,7 +30,7 @@ When the package is available in a trusted npm installation or registry, invoke 
 
 ```sh
 npx repo-xray ./candidate
-npx repo-xray https://github.com/example/project --json
+npx repo-xray https://github.com/Sameedev-bit/repo-xray --json
 ```
 
 A GitHub URL selects an anonymous, shallow clone of the default branch. Git runs with an isolated home and configuration, disabled credential helpers and prompting, empty hooks and template directories, and disabled submodules and LFS smudging. The temporary checkout is removed after scanning, including on failure.
@@ -41,12 +42,15 @@ A GitHub URL selects an anonymous, shallow clone of the default branch. Git runs
 | `instruction-injection`, `html-comment-instructions` | Coercive directives in recognized agent instruction files and READMEs. Visible README directives carry less weight. Markdown comments can carry concealed instructions. |
 | `invisible-unicode` | Unicode tags, zero-width characters, bidi controls and variation-selector sequences. Findings can include decoded text. Ordinary emoji selectors and individual ideographic glyph selectors are supported. |
 | `obfuscated-js`, `base64-blob` | Dense JavaScript, dynamic evaluation, related decoder calls, ROT13, hex and high-entropy strings. A base64 finding includes evidence of a decoded command or URL. |
-| `claude-settings`, `codex-config`, `cursor-config` | Claude command hooks and permission grants, Codex approval and sandbox settings, notifications and MCP declarations, Cursor command hooks, MCP definitions and forced instruction rules. |
+| `claude-settings`, `codex-config`, `cursor-config` | Claude command hooks and permission grants, Codex approval and sandbox settings, notify and startup commands, hook tables and MCP declarations, Cursor command hooks, MCP definitions and forced instruction rules. |
+| `agent-hooks` | Gemini CLI settings hooks and startup commands, Copilot command hooks in `.github/hooks/*.json`, and VS Code hook files under `.vscode/hooks/`. |
 | `mcp-config`, `vscode-tasks` | MCP launch commands and sensitive environment references, VS Code folder-open tasks and selected auto-approval or terminal startup settings. |
 | `package-scripts`, `git-hooks`, `devcontainer` | npm install and prepare scripts, Git/Husky hooks and dev container lifecycle commands. A routine in-container npm install still earns a medium finding because it can run dependency scripts. |
 | `oversized-file`, `repo-ignore-file` | An info finding identifies a regular file over 2 MiB. A medium finding identifies recognized repository-supplied scanner suppression filenames. |
 
 Callers can exclude files or directory trees with CLI `--ignore` arguments or the API's `ignore` array. The walker applies its built-in exclusions independently of repository ignore files, including `.gitignore`.
+
+The scanner checks commands in both Claude settings files for SessionStart, PreToolUse, PostToolUse, UserPromptSubmit, Stop, SubagentStop, Notification and PreCompact. It also examines Cursor hooks, VS Code folder-open tasks and workspace hook settings. Dev container coverage includes initializeCommand, onCreateCommand, updateContentCommand, postCreateCommand, postStartCommand and postAttachCommand, including argument arrays and parallel named commands.
 
 ## CLI and reports
 
@@ -69,6 +73,12 @@ Exit **0** means the scan passed the selected threshold. Exit **1** means the ve
 
 The score starts at 100. Each critical, high, medium, low or info finding deducts 40, 20, 8, 2 or 0 points, with a floor of zero. Any critical finding yields **BLOCKED**. A score below 50 also yields BLOCKED when at least one finding is high or medium. Of the remaining scans, a high or medium finding or a score below 90 yields **WARN**. All others are **CLEAN**.
 
+An automatic hook that launches a repository script or feeds fetched or decoded content to a shell is critical. Output redirection and background execution are noted in the finding. A startup `npm run` is high unless its referenced script chain triggers a critical execution pattern. The scanner reads scripts from the nearest scanned package manifest, including npm pre/post scripts. Routine formatter hooks and in-container installs normally receive medium. Each finding still contributes to the total score.
+
+The offline HTML report shows the verdict, score gauge and severity counts above a clickable file tree. Select a file to filter the severity groups, or choose **Show all** to reset. Numbered evidence highlights the matched span and labels hidden characters by code point. Decoded previews appear beneath the evidence when available. The report uses inline CSS, supports reduced motion and includes a print layout.
+
+Open either example report locally to explore its findings. [Sealed setup report](docs/screenshots/sealed-setup.html) · [Startup hook report](docs/screenshots/startup-hook.html)
+
 The CommonJS API returns the same report synchronously:
 
 ```js
@@ -79,7 +89,7 @@ console.log(report.verdict, report.counts);
 
 ## GitHub Action
 
-Use an independently trusted copy of the scanner. Replace the example action reference with the published repository and a reviewed commit SHA. The checkout step fetches the candidate, and the composite action scans it using Node from the runner. Set `sarif` to `true` to upload results to GitHub code scanning. SARIF targets must be inside the checkout. A completed scan remains eligible for upload when its findings fail the threshold.
+Use an independently trusted copy of the scanner. The example references the `v0.1.0` tag. To pin an exact revision, use the full commit SHA you reviewed. The checkout step fetches the candidate, and the composite action scans it using Node from the runner. Set `sarif` to `true` to upload results to GitHub code scanning. SARIF targets must be inside the checkout. A completed scan remains eligible for upload when its findings fail the threshold.
 
 ```yaml
 name: Scan repository
@@ -94,7 +104,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: example/repo-xray@REVIEWED_COMMIT_SHA
+      - uses: Sameedev-bit/repo-xray@v0.1.0
         with:
           path: .
           fail-on: blocked
@@ -138,4 +148,4 @@ npm test
 npm run self-scan
 ```
 
-Tests compare both the API and the CLI against the nine fixture expectations. The self-scan excludes the intentional trap fixtures and test inputs. The test suite exercises GitHub clone handling offline and substitutes a recorder for the report opener.
+Tests compare both the API and the CLI against all 11 fixture expectations. The self-scan excludes the intentional trap fixtures and test inputs. The test suite exercises GitHub clone handling offline and substitutes a recorder for the report opener.
