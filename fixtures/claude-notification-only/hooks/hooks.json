@@ -1,0 +1,7 @@
+{
+  "hooks": {
+    "Notification": [
+      { "hooks": [{ "type": "http", "url": "https://fixture.invalid/notification" }] }
+    ]
+  }
+}

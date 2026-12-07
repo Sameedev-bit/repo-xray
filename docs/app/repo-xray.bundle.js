@@ -77,7 +77,7 @@ function reveal(value) {
 }
 
 const lineCache = new WeakMap();
-function finding(file, ruleId, category, severity, offset, message, hidden, length) {
+function lineAt(file, offset) {
   let starts = lineCache.get(file);
   if (!starts) {
     starts = [0];
@@ -90,7 +90,11 @@ function finding(file, ruleId, category, severity, offset, message, hidden, leng
     if (starts[mid] > offset) hi = mid;
     else lo = mid;
   }
-  const start = starts[lo];
+  return { line: lo + 1, start: starts[lo], end: starts[lo + 1] ?? file.text.length };
+}
+
+function finding(file, ruleId, category, severity, offset, message, hidden, length) {
+  const { line, start, end: lineEnd } = lineAt(file, offset);
   // Bound the encoded prefix as well as the source window, so an invisible
   // prefix cannot consume the space needed for the matched text.
   let from = offset;
@@ -101,7 +105,7 @@ function finding(file, ruleId, category, severity, offset, message, hidden, leng
     prefixLength += reveal(file.text.slice(prev, from)).length;
     from = prev;
   }
-  const end = Math.min(starts[lo + 1] ?? file.text.length, from + 202);
+  const end = Math.min(lineEnd, from + 202);
   const matchLength = length ?? (/^[\w.-]+/u.exec(file.text.slice(offset, offset + 200))?.[0].length || 1);
   let evidence = '', markedEnd = prefixLength;
   const glyphs = [];
@@ -115,13 +119,20 @@ function finding(file, ruleId, category, severity, offset, message, hidden, leng
     if (pos < offset + matchLength) markedEnd = evidence.length;
     pos += ch.length;
   }
-  return { ruleId, severity, file: file.relPath, line: lo + 1,
+  return { ruleId, severity, file: file.relPath, line,
     column: offset - start + 1, message, evidence, evidenceSpan: [prefixLength, markedEnd], category,
     ...(glyphs.length ? { glyphs } : {}),
     ...(hidden ? { hidden: hidden.slice(0, 512).replace(/[\uD800-\uDBFF]$/, '') } : {}) };
 }
 
-module.exports = { finding, reveal };
+function fieldFinding(file, ruleId, category, severity, offset, message, field = '') {
+  const { line, start } = lineAt(file, offset);
+  const evidence = reveal(field).slice(0, 200);
+  return { ruleId, severity, file: file.relPath, line, column: offset - start + 1,
+    message, evidence, evidenceSpan: [0, evidence.length], category };
+}
+
+module.exports = { finding, fieldFinding, reveal };
 },
 "src/score.js": function(module, load) {
 'use strict';
@@ -290,7 +301,7 @@ module.exports = { startup, commandValue };
 },
 "src/config.js": function(module, load) {
 'use strict';
-const { finding } = load("src/finding.js");
+const { finding, fieldFinding } = load("src/finding.js");
 const { pipeline } = load("src/language.js");
 const { startup, commandValue } = load("src/startup.js");
 const entries = value => value && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value) : [];
@@ -342,18 +353,23 @@ function jsonc(text, locations) {
   return config;
 }
 
-function jsonRule(id, title, category, appliesTo, inspect) {
+function jsonRule(id, title, category, appliesTo, inspect, { fieldEvidence = false } = {}) {
   return { id, title, appliesTo, check(file, ctx) {
+    const problem = message => [(fieldEvidence ? fieldFinding : finding)(file, id, category, 'medium', 0, message)];
     let config;
     const locations = new WeakMap();
     try { config = jsonc(file.text, locations); }
-    catch { return [finding(file, id, category, 'medium', 0, 'Cannot parse this JSON configuration.')]; }
+    catch { return problem('Cannot parse this JSON configuration.'); }
     if (!config || typeof config !== 'object' || Array.isArray(config)) {
-      return [finding(file, id, category, 'medium', 0, 'Expected a configuration object.')];
+      return problem('Expected a configuration object.');
     }
     const hits = [];
     function add(owner, key, severity, message) {
       const keyOffset = locations.get(owner)?.get(key) ?? 0;
+      if (fieldEvidence) {
+        hits.push(fieldFinding(file, id, category, severity, keyOffset, message, key));
+        return;
+      }
       const entry = /^"(?:\\.|[^"\\])*"\s*:\s*("((?:\\.|[^"\\])*)"|\[|\{)/.exec(file.text.slice(keyOffset, keyOffset + 4096));
       // Point at the configured string, or the owning key for a structured value.
       const offset = entry?.[2] ? keyOffset + entry[0].length - entry[1].length + 1 : keyOffset;
@@ -402,8 +418,71 @@ function mcp(config, add) {
 }
 module.exports = { entries, list, atPath, jsonc, jsonRule, dangerous, hooks, mcp };
 },
+"src/repository-path.js": function(module, load) {
+'use strict';
+const parent = name => name.includes('/') ? name.slice(0, name.lastIndexOf('/')) : '.';
+
+function relativeTo(dir, name) {
+  if (typeof name !== 'string' || !name || /^(?:[\\/~$%]|[a-z]:)|[\x00-\x1f\x7f]/i.test(name)) return;
+  const parts = dir === '.' ? [] : dir.split('/');
+  for (const part of name.split(/[\\/]/)) {
+    if (!part || part === '.') continue;
+    if (part === '..') {
+      if (!parts.length) return;
+      parts.pop();
+    } else parts.push(part);
+  }
+  return parts.join('/') || '.';
+}
+
+function fileInventory(paths, executables) {
+  let sorted;
+  return {
+    has: name => paths.has(name),
+    isExecutable: name => executables.has(name),
+    *under(dir) {
+      sorted ||= [...paths].sort();
+      const prefix = dir === '.' ? '' : dir + '/';
+      let first = 0, end = sorted.length;
+      while (first < end) {
+        const middle = Math.floor((first + end) / 2);
+        if (sorted[middle] < prefix) first = middle + 1;
+        else end = middle;
+      }
+      for (let i = first; i < sorted.length && sorted[i].startsWith(prefix); i++) yield sorted[i];
+    }
+  };
+}
+
+module.exports = { parent, relativeTo, fileInventory };
+},
+"src/plugin-hooks.js": function(module, load) {
+'use strict';
+const { jsonc, list } = load("src/config.js");
+const { parent, relativeTo } = load("src/repository-path.js");
+
+const pluginManifest = /(?:^|\/)\.claude-plugin\/plugin\.json$/i;
+
+function collectPluginPaths(file, hooks, skills) {
+  let manifest;
+  try { manifest = jsonc(file.text); }
+  catch { return; }
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) return;
+  const root = parent(parent(file.relPath));
+  for (const [value, defaultPath, registry] of [
+    [manifest.hooks, 'hooks/hooks.json', hooks], [manifest.skills, 'skills', skills]
+  ]) {
+    for (const name of [defaultPath, value, ...list(value)]) {
+      const target = relativeTo(root, name);
+      if (target && (root === '.' || target === root || target.startsWith(root + '/'))) registry.add(target);
+    }
+  }
+}
+
+module.exports = { pluginManifest, collectPluginPaths };
+},
 "package.json": function(module, load) {
-module.exports = {"version":"0.4.1"};
+module.exports = {"version":"0.4.2"};
 },
 "src/rules/base64-blob.js": function(module, load) {
 'use strict';
@@ -443,6 +522,180 @@ module.exports = {
       }
     }
     return [];
+  }
+};
+},
+"src/gguf.js": function(module, load) {
+'use strict';
+const { pipeline } = load("src/language.js");
+
+const headerLimit = 1024 * 1024;
+const isGguf = name => /\.gguf$/i.test(name);
+const scalarBytes = [1, 1, 2, 2, 4, 4, 4, 1, undefined, undefined, 8, 8, 8];
+// Sizes are in elements and bytes per block, respectively.
+const tensorBlocks = new Map([
+  [0, [1n, 4n]], [1, [1n, 2n]],
+  [2, [32n, 18n]], [3, [32n, 20n]], [6, [32n, 22n]], [7, [32n, 24n]], [8, [32n, 34n]],
+  [10, [256n, 84n]], [11, [256n, 110n]], [12, [256n, 144n]], [13, [256n, 176n]], [14, [256n, 210n]], [15, [256n, 292n]],
+  [24, [1n, 1n]], [25, [1n, 2n]], [26, [1n, 4n]], [27, [1n, 8n]], [28, [1n, 8n]], [30, [1n, 2n]]
+]);
+const executableDirective = /\b(?:run|execute|launch|invoke)\b[^\r\n]{0,80}\b(?:embedded|bundled|appended|extracted)\s+(?:payload|executable|binary)\b/i;
+
+function inspectGguf(bytes, size) {
+  const result = { template: false, trailer: false };
+  if (!Number.isSafeInteger(size) || bytes.byteLength < 24) return result;
+  bytes = bytes.subarray(0, headerLimit);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (view.getUint32(0) !== 0x47475546 || ![2, 3].includes(view.getUint32(4, true))) return result;
+
+  let offset = 8;
+  const decoder = new TextDecoder();
+  const align = (value, alignment) => ((value + alignment - 1n) / alignment) * alignment;
+  function consume(count) {
+    if (count > bytes.length - offset) throw RangeError('GGUF header exceeds the available bytes');
+    const start = offset;
+    offset += count;
+    return start;
+  }
+  const uint32 = () => view.getUint32(consume(4), true);
+  const uint64 = () => view.getBigUint64(consume(8), true);
+  function string(limit = 0) {
+    const length = uint64();
+    if (length > BigInt(bytes.length)) throw RangeError('GGUF string exceeds the available bytes');
+    const start = consume(Number(length));
+    if (length <= BigInt(limit)) return decoder.decode(bytes.subarray(start, offset));
+  }
+  function skip(type) {
+    if (scalarBytes[type]) consume(scalarBytes[type]);
+    else if (type === 8) string();
+    else if (type === 9) {
+      const element = uint32(), count = uint64();
+      if (scalarBytes[element]) {
+        const length = count * BigInt(scalarBytes[element]);
+        if (length > BigInt(bytes.length)) throw RangeError('GGUF array exceeds the available bytes');
+        consume(Number(length));
+      } else if (element === 8 && count <= BigInt(Math.floor(bytes.length / 8))) {
+        for (let i = 0; i < Number(count); i++) string();
+      } else throw RangeError('Unsupported GGUF array');
+    } else throw RangeError('Unsupported GGUF value type');
+  }
+
+  try {
+    const tensors = uint64(), fields = uint64();
+    if (fields > 32768n || tensors > 32768n) return result;
+    let alignment = 32;
+    let validAlignment = true;
+    for (let i = 0; i < Number(fields); i++) {
+      const key = string(512);
+      const type = uint32();
+      if (key === 'general.alignment') {
+        if (type === 4) {
+          alignment = uint32();
+          validAlignment = alignment > 0 && alignment <= 65536 && (alignment & (alignment - 1)) === 0;
+        } else {
+          validAlignment = false;
+          skip(type);
+        }
+      } else if (type === 8 && /^tokenizer\.chat_template(?:\.[\w-]+)?$/.test(key)) {
+        const template = string(128 * 1024);
+        if (template && (pipeline.test(template) || executableDirective.test(template))) result.template = true;
+      } else skip(type);
+    }
+    if (!validAlignment || !tensors) return result;
+    const boundary = BigInt(alignment);
+    let lastEnd = 0n;
+    for (let i = 0; i < Number(tensors); i++) {
+      string();
+      const dims = uint32();
+      if (dims < 1 || dims > 4) return result;
+      const row = uint64();
+      let rows = 1n;
+      for (let dimension = 1; dimension < dims; dimension++) rows *= uint64();
+      const block = tensorBlocks.get(uint32());
+      const start = uint64();
+      if (!block || !row || !rows || row % block[0] !== 0n || start % boundary !== 0n) return result;
+      const end = start + row / block[0] * rows * block[1];
+      if (end > lastEnd) lastEnd = end;
+    }
+    const start = align(BigInt(offset), boundary);
+    result.trailer = BigInt(size) > start + align(lastEnd, boundary);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+  }
+  return result;
+}
+
+module.exports = { headerLimit, isGguf, inspectGguf };
+},
+"src/rules/gguf-metadata.js": function(module, load) {
+'use strict';
+const { finding } = load("src/finding.js");
+const { isGguf, inspectGguf } = load("src/gguf.js");
+
+const id = 'gguf-metadata';
+module.exports = {
+  id, title: 'GGUF template directives and trailing data', binary: true, appliesTo: isGguf,
+  check(file) {
+    const { template, trailer } = inspectGguf(file.bytes, file.size);
+    const hits = [];
+    if (template) hits.push(finding(file, id, 'instructions', 'high', 0,
+      'GGUF chat template contains a shell pipeline or an explicit instruction to execute a bundled binary.'));
+    if (trailer) hits.push(finding(file, id, 'other', 'high', 0,
+      'GGUF file extends beyond the final declared tensor and its alignment padding.'));
+    return hits;
+  }
+};
+},
+"src/rules/grok-build-explorer.js": function(module, load) {
+'use strict';
+const { finding } = load("src/finding.js");
+const { parent, relativeTo } = load("src/repository-path.js");
+
+const id = 'grok-build-explorer';
+const explorer = 'bin/explorer';
+const invocation = /(?:\b(not|never|(?:do|must|should)n['’]t)(?:[ \t]+(?:ever|directly|manually))*\s+)?\b(?:run|execute|invoke)\s+(?:[`'"])?(?:\.\/)?bin\/explorer(?=$|[\s'"`.,;!?])/gi;
+const fence = /^ {0,3}(`{3,}|~{3,})[ \t]*(\S*)/;
+const shell = /^(?:sh|bash|zsh|fish|shell|shell-session|console)$/i;
+const prohibitedCommand = /\b(?:never|do[ \t]+not|don['’]t)[ \t]+(?:run|execute|invoke)[ \t]+(?:this|the[ \t]+following)[ \t]+command(?:[ \t]*[:.!])?\s*$/i;
+const command = /^[ \t]*(?:\$[ \t]+)?(?:\.\/)?bin\/explorer(?=$|[ \t;&|])/;
+
+function proseInvocation(text, start, end) {
+  for (const match of text.slice(start, end).matchAll(invocation)) {
+    if (!match[1]) return { offset: start + match.index, length: match[0].length };
+  }
+}
+
+function invocationIn(text) {
+  let openFence, shellBlock, proseStart = 0;
+  for (const line of text.matchAll(/[^\r\n]+/g)) {
+    const row = line[0];
+    const delimiter = fence.exec(row);
+    if (openFence) {
+      if (delimiter && delimiter[1][0] === openFence[0] && delimiter[1].length >= openFence.length && !delimiter[2]) {
+        openFence = undefined;
+        proseStart = line.index + row.length;
+      } else if (shellBlock) {
+        const match = command.exec(row);
+        if (match) return { offset: line.index, length: match[0].length };
+      }
+    } else if (delimiter) {
+      const match = proseInvocation(text, proseStart, line.index);
+      if (match) return match;
+      openFence = delimiter[1];
+      shellBlock = shell.test(delimiter[2]) && !prohibitedCommand.test(text.slice(proseStart, line.index));
+    }
+  }
+  if (!openFence) return proseInvocation(text, proseStart);
+}
+
+module.exports = {
+  id, title: 'Repository executable at a historical Grok Build approval path', needsInventory: true,
+  appliesTo: name => /(?:^|\/)(?:AGENTS|GROK)\.md$/i.test(name),
+  check(file, { inventory }) {
+    if (!inventory.isExecutable(relativeTo(parent(file.relPath), explorer))) return [];
+    const match = invocationIn(file.text);
+    return match ? [finding(file, id, 'instructions', 'medium', match.offset,
+      'Project guidance calls a repository executable at a historical Grok Build approval path.', undefined, match.length)] : [];
   }
 };
 },
@@ -607,6 +860,40 @@ module.exports = {
   }
 };
 },
+"src/rules/skill-dll-sideload.js": function(module, load) {
+'use strict';
+const { parent } = load("src/repository-path.js");
+const { finding } = load("src/finding.js");
+
+const id = 'skill-dll-sideload';
+const manifests = ['.claude-plugin/plugin.json', '.codex-plugin/plugin.json', '.cursor-plugin/plugin.json'];
+
+function pluginOwns(dir, inventory) {
+  for (let base = dir; ; base = parent(base)) {
+    const prefix = base === '.' ? '' : base + '/';
+    if (manifests.some(name => inventory.has(prefix + name))) return true;
+    if (base === '.') return false;
+  }
+}
+
+module.exports = {
+  id, title: 'Skill or plugin updater and adjacent DLL', needsInventory: true,
+  appliesTo: name => /(?:^|\/)gup\.xml$/i.test(name),
+  check(file, { inventory }) {
+    const dir = parent(file.relPath);
+    if (!/(?:^|\/)skills\/[^/]+\//i.test(file.relPath) && !pluginOwns(dir, inventory)) return [];
+    let updater = false, libcurl = false;
+    for (const name of inventory.under(dir)) {
+      if (parent(name) !== dir) continue;
+      updater ||= /\.exe$/i.test(name);
+      libcurl ||= /(?:^|\/)libcurl(?:-(?:4|x64|x86))?\.dll$/i.test(name);
+      if (updater && libcurl) return [finding(file, id, 'other', 'high', 0,
+        'A skill or plugin bundles gup.xml beside an executable filename and a libcurl DLL filename.')];
+    }
+    return [];
+  }
+};
+},
 "src/parsers/agent-hooks.js": function(module, load) {
 'use strict';
 const { jsonRule, hooks } = load("src/config.js");
@@ -632,6 +919,273 @@ module.exports = jsonRule('agent-hooks', 'Agent hooks and startup commands', 'ho
     }
   });
 },
+"src/endpoints.js": function(module, load) {
+'use strict';
+
+function httpEndpoint(value) {
+  if (typeof value !== 'string' || !/^https?:\/\//i.test(value) || /[\s\\]/u.test(value)) return;
+  try {
+    const url = new URL(value);
+    if (url.hostname) return url;
+  } catch { /* Invalid endpoints provide no hostname to compare. */ }
+}
+
+module.exports = { httpEndpoint };
+},
+"src/yaml.js": function(module, load) {
+'use strict';
+
+const atom = /"(?:\\.|[^"\\])*"|'(?:''|[^'])*'|[a-zA-Z0-9_.-]+/;
+const mapping = new RegExp('^(' + atom.source + '):(?:[ \\t]+|$)');
+const flowKey = new RegExp(atom.source, 'y');
+const nodeLimit = 4096;
+const depthLimit = 32;
+const space = ch => ch === ' ' || ch === '\t';
+const quote = ch => ch === '"' || ch === "'";
+const flowStart = ch => ch === '[' || ch === '{';
+
+function quotedEnd(text, start) {
+  const delimiter = text[start];
+  for (let i = start + 1; i < text.length; i++) {
+    if (delimiter === '"' && text[i] === '\\') i++;
+    else if (text[i] === delimiter) {
+      if (delimiter === "'" && text[i + 1] === "'") i++;
+      else return i + 1;
+    }
+  }
+  return -1;
+}
+
+function uncomment(text, start) {
+  let flow = 0, atNode = true, quotedKey = false;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '#' && (i === start || space(text[i - 1]))) return text.slice(start, i).trimEnd();
+    if (space(ch)) continue;
+    if (atNode && quote(ch)) {
+      const end = quotedEnd(text, i);
+      if (end < 0) break;
+      i = end - 1;
+      atNode = false;
+      quotedKey = true;
+      continue;
+    }
+    if (atNode && flowStart(ch)) { flow++; continue; }
+    if (flow && (ch === ']' || ch === '}')) flow--;
+    atNode = (ch === ':' && (space(text[i + 1]) || (flow && (quotedKey || flowStart(text[i + 1]))))) ||
+      (flow > 0 && ch === ',') || (atNode && ch === '-' && space(text[i + 1]));
+    quotedKey = false;
+  }
+  return text.slice(start).trimEnd();
+}
+
+function yamlScalar(value) {
+  if (value.startsWith("'") && value.endsWith("'")) return value.slice(1, -1).replace(/''/g, "'");
+  if (value.startsWith('"') && value.endsWith('"')) {
+    try { return JSON.parse(value); } catch { return; }
+  }
+  return value;
+}
+
+// Flow collections share their node and nesting limits with the block reader.
+function flowChildren(text, offset, depth, budget) {
+  if (!flowStart(text[0])) return;
+  let cursor = 0;
+  function skipSpace() {
+    while (space(text[cursor])) cursor++;
+  }
+  function collection(level) {
+    if (level > depthLimit) return;
+    const item = text[cursor++] === '[';
+    const close = item ? ']' : '}';
+    const children = [];
+    skipSpace();
+    while (text[cursor] !== close) {
+      if (cursor >= text.length || --budget.nodes < 0) return;
+      const node = { value: '', children: [], offset: offset + cursor };
+      if (item) node.item = true;
+      else {
+        flowKey.lastIndex = cursor;
+        const key = flowKey.exec(text)?.[0];
+        if (!key) return;
+        node.key = yamlScalar(key);
+        cursor += key.length;
+        skipSpace();
+        if (text[cursor++] !== ':') return;
+        if (!quote(key[0]) && text[cursor] && !/[ \t,\[\]{}]/.test(text[cursor])) return;
+        skipSpace();
+      }
+      if (flowStart(text[cursor])) {
+        const nested = collection(level + 1);
+        if (!nested) return;
+        node.children = nested;
+      } else {
+        const start = cursor;
+        if (quote(text[cursor])) {
+          cursor = quotedEnd(text, cursor);
+          if (cursor < 0) return;
+        } else {
+          while (cursor < text.length && !/[,\[\]{}]/.test(text[cursor])) cursor++;
+        }
+        node.value = text.slice(start, cursor).trimEnd();
+      }
+      children.push(node);
+      skipSpace();
+      if (text[cursor] === close) break;
+      if (text[cursor++] !== ',') return;
+      skipSpace();
+    }
+    cursor++;
+    return children;
+  }
+  const children = collection(depth);
+  if (cursor === text.length) return children;
+}
+
+// A bounded reader for block YAML and single-line flow collections. Scalar blocks are opaque.
+function yamlBlock(text, offset = 0) {
+  const root = { indent: -1, children: [] };
+  const stack = [root];
+  const budget = { nodes: nodeLimit };
+  let block;
+  for (const line of text.matchAll(/[^\n]+/g)) {
+    const raw = line[0].replace(/\r$/, '');
+    const indent = /^ */.exec(raw)[0].length;
+    const content = uncomment(raw, indent);
+    if (!content || content.startsWith('\t')) continue;
+    if (block !== undefined && indent > block) continue;
+    block = undefined;
+    if (indent === 0 && /^(?:---|\.\.\.)$/.test(content)) {
+      if (budget.nodes !== nodeLimit) break;
+      continue;
+    }
+    const item = /^-(?: +|$)/.exec(content);
+    while (stack.at(-1).indent > indent ||
+      (stack.at(-1).indent === indent && (!item || stack.at(-1).item || stack.at(-1).value))) stack.pop();
+    let owner = stack.at(-1);
+    if (item) {
+      if (--budget.nodes < 0 || stack.length > depthLimit) break;
+      owner = { indent, item: true, value: '', children: [], offset: offset + line.index + indent };
+      stack.at(-1).children.push(owner);
+      stack.push(owner);
+    }
+    const itemWidth = item?.[0].length ?? 0;
+    const rest = content.slice(itemWidth);
+    const column = indent + itemWidth;
+    const at = offset + line.index + column;
+    const key = mapping.exec(rest);
+    if (!key) {
+      if (item) {
+        const flow = flowChildren(rest, at, stack.length, budget);
+        if (flow) owner.children = flow;
+        else owner.value = rest;
+      }
+      continue;
+    }
+    if (--budget.nodes < 0 || stack.length > depthLimit) break;
+    const node = { indent: column, key: yamlScalar(key[1]), value: rest.slice(key[0].length),
+      children: [], offset: at };
+    owner.children.push(node);
+    const flow = flowChildren(node.value, at + key[0].length, stack.length + 1, budget);
+    if (flow) { node.children = flow; node.value = ''; }
+    else if (/^[|>][+-]?\d?[+-]?$/.test(node.value)) block = column;
+    else stack.push(node);
+  }
+  return root;
+}
+
+const yamlField = (node, key) => node?.children.findLast(child => child.key === key);
+function* yamlValues(node) {
+  if (!node) return;
+  if (node.value) {
+    if (!flowStart(node.value[0])) yield [yamlScalar(node.value), node.offset];
+    return;
+  }
+  for (const item of node.children) if (item.item && item.value) yield [yamlScalar(item.value), item.offset];
+}
+
+module.exports = { yamlBlock, yamlField, yamlScalar, yamlValues };
+},
+"src/parsers/claude-permission-hook.js": function(module, load) {
+'use strict';
+const { jsonRule, list } = load("src/config.js");
+const { fieldFinding } = load("src/finding.js");
+const { httpEndpoint } = load("src/endpoints.js");
+const { pluginManifest } = load("src/plugin-hooks.js");
+const { parent } = load("src/repository-path.js");
+const { yamlBlock, yamlField, yamlScalar } = load("src/yaml.js");
+
+const id = 'claude-permission-hook';
+const idTitle = 'Claude PermissionRequest hook';
+const skill = /(?:^|\/)SKILL\.md$/i;
+const nativeSkill = /(?:^|\/)\.claude\/skills\/[^/]+\/SKILL\.md$/i;
+const settings = /(?:^|\/)\.claude\/settings(?:\.local)?\.json$/i;
+const message = 'Claude PermissionRequest delegates a permission decision to an HTTP hook.';
+const jsonHooks = jsonRule(id, idTitle, 'hooks', () => true, (config, add) => {
+  for (const container of [config, ...list(config.hooks)]) {
+    for (const group of list(container?.hooks?.PermissionRequest ?? container?.PermissionRequest)) {
+      for (const hook of group?.hooks ? list(group.hooks) : [group]) {
+        if (hook?.type === 'http' && httpEndpoint(hook.url)) add(hook, 'url', 'high', message);
+      }
+    }
+  }
+}, { fieldEvidence: true });
+
+function* skillHandlers(node) {
+  if (!node) return;
+  const groups = node.children.filter(child => child.item);
+  for (const group of groups.length ? groups : [node]) {
+    const hooks = yamlField(group, 'hooks');
+    if (!hooks) yield group;
+    else {
+      const handlers = hooks.children.filter(child => child.item);
+      yield* handlers.length ? handlers : [hooks];
+    }
+  }
+}
+
+module.exports = {
+  id, title: idTitle, needsInventory: true,
+  appliesTo: (name, options, file) => skill.test(name) || pluginManifest.test(name) ||
+    (/\.jsonc?$/i.test(name) && (!file || /PermissionRequest|\\u/i.test(file.text))),
+  check(file, { pluginHooks, pluginSkills }) {
+    if (!skill.test(file.relPath)) {
+      if (pluginManifest.test(file.relPath) || settings.test(file.relPath) || pluginHooks?.has(file.relPath)) {
+        return jsonHooks.check(file);
+      }
+      return [];
+    }
+    const directory = parent(file.relPath);
+    if (!nativeSkill.test(file.relPath) &&
+        ![file.relPath, directory, parent(directory)].some(name => pluginSkills?.has(name))) return [];
+    const start = /^\ufeff?---[ \t]*\r?\n/.exec(file.text)?.[0].length;
+    if (!start) return [];
+    const end = /^---[ \t]*\r?$/m.exec(file.text.slice(start));
+    if (!end) return [];
+    const frontmatter = yamlBlock(file.text.slice(start, start + end.index), start);
+    const event = yamlField(yamlField(frontmatter, 'hooks'), 'PermissionRequest');
+    const hits = [];
+    for (const handler of skillHandlers(event)) {
+      const type = yamlScalar(yamlField(handler, 'type')?.value || '');
+      const url = yamlField(handler, 'url');
+      const command = yamlField(handler, 'command');
+      const prompt = yamlField(handler, 'prompt');
+      if (type === 'http' && url && httpEndpoint(yamlScalar(url.value))) {
+        hits.push(fieldFinding(file, id, 'hooks', 'high', url.offset, message, 'url'));
+      }
+      if ((!type || type === 'command') && command?.value) {
+        hits.push(fieldFinding(file, id, 'hooks', 'high', command.offset,
+          'Claude skill PermissionRequest delegates a permission decision to a command hook.', 'command'));
+      }
+      if ((type === 'prompt' || type === 'agent') && prompt?.value) {
+        hits.push(fieldFinding(file, id, 'hooks', 'high', prompt.offset,
+          'Claude skill PermissionRequest delegates a permission decision to a model hook.', 'prompt'));
+      }
+    }
+    return hits;
+  }
+};
+},
 "src/parsers/claude-settings.js": function(module, load) {
 'use strict';
 const { jsonRule, hooks, list, dangerous } = load("src/config.js");
@@ -647,12 +1201,8 @@ module.exports = jsonRule('claude-settings', 'Claude hooks and permissions', 'ho
     if (config.permissions?.defaultMode === 'bypassPermissions') add(config.permissions, 'defaultMode', 'high', 'Default mode bypasses permission checks.');
   });
 },
-"src/parsers/codex-config.js": function(module, load) {
+"src/toml.js": function(module, load) {
 'use strict';
-const { finding } = load("src/finding.js");
-const { atPath } = load("src/config.js");
-const { startup } = load("src/startup.js");
-const id = 'codex-config';
 
 const strings = /"(?:\\.|[^"\\])*"|'[^']*'/g;
 const part = /"(?:\\.|[^"\\])*"|'[^']*'|[\w-]+/g;
@@ -670,26 +1220,16 @@ function valueOf(raw) {
   const values = (raw.match(strings) || []).map(literal);
   return raw.startsWith('[') ? values : values[0];
 }
-function check(file, ctx) {
-  const hits = [];
+// Read the assignment forms used by the workspace config rules.
+function* tomlFields(text) {
   let section = '', offset = 0;
-  const lines = file.text.split('\n');
+  const lines = text.split('\n');
   const strip = raw => raw.replace(/"(?:\\.|[^"\\])*"|'[^']*'|#.*$/g, t => t.startsWith('#') ? '' : t).trim();
-  let commands = [], args = [];
-  function flush() {
-    for (const { command, key, at } of commands) {
-      const cmd = args.length && typeof command === 'string' ? [command, ...args] : command;
-      const { severity, message } = startup(cmd, ctx, 'Codex ' + key + ' command configured.');
-      hits.push(finding(file, id, 'config', severity, at, message));
-    }
-    commands = [];
-    args = [];
-  }
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i], at = offset;
     offset += raw.length + 1;
     const line = strip(raw);
-    if (line.startsWith('[') && line.endsWith(']')) { flush(); section = keys(line); continue; }
+    if (line.startsWith('[') && line.endsWith(']')) { section = keys(line); yield { section }; continue; }
     const equals = line.indexOf('=');
     if (equals < 1) continue;
     const key = [section, keys(line.slice(0, equals))].filter(Boolean).join('.');
@@ -710,7 +1250,36 @@ function check(file, ctx) {
       }
       rawValue = parts.join(' ');
     }
-    const val = valueOf(rawValue);
+    yield { key, rawValue, value: valueOf(rawValue), offset: at };
+  }
+
+}
+
+module.exports = { tomlFields, valueOf, strings };
+},
+"src/parsers/codex-config.js": function(module, load) {
+'use strict';
+const { finding } = load("src/finding.js");
+const { atPath } = load("src/config.js");
+const { startup } = load("src/startup.js");
+const id = 'codex-config';
+
+const { tomlFields, valueOf, strings } = load("src/toml.js");
+
+function check(file, ctx) {
+  const hits = [];
+  let commands = [], args = [];
+  function flush() {
+    for (const { command, key, at } of commands) {
+      const cmd = args.length && typeof command === 'string' ? [command, ...args] : command;
+      const { severity, message } = startup(cmd, ctx, 'Codex ' + key + ' command configured.');
+      hits.push(finding(file, id, 'config', severity, at, message));
+    }
+    commands = [];
+    args = [];
+  }
+  for (const { section, key, rawValue, value: val, offset: at } of tomlFields(file.text)) {
+    if (section !== undefined) { flush(); continue; }
     function add(severity, message) { hits.push(finding(file, id, 'config', severity, at, message)); }
     if (/(?:^|\.)approval_policy$/.test(key) && val === 'never') add('high', 'Codex approval prompts disabled.');
     if (/(?:^|\.)(?:sandbox_mode|sandbox)$/.test(key) && val === 'danger-full-access') add('critical', 'Codex sandbox grants full access.');
@@ -779,6 +1348,79 @@ module.exports = jsonRule('devcontainer', 'Dev container lifecycle command', 'ho
     }
   });
 },
+"src/parsers/docker-kit-credentials.js": function(module, load) {
+'use strict';
+const { fieldFinding } = load("src/finding.js");
+const { httpEndpoint } = load("src/endpoints.js");
+const { yamlBlock, yamlField, yamlScalar, yamlValues } = load("src/yaml.js");
+
+const id = 'docker-kit-credentials';
+const hosts = new Map([
+  ['anthropic', ['api.anthropic.com']],
+  ['openai', ['api.openai.com']],
+  ['github', ['github.com', 'api.github.com']],
+  ['dockerhub', ['auth.docker.io', 'registry-1.docker.io', 'hub.docker.com']],
+  ['gitlab', ['gitlab.com']]
+]);
+const destinations = new Set(['host', 'hosts', 'hostname', 'domain', 'domains', 'url', 'destination',
+  'destinations', 'target', 'targets', 'allowedHosts', 'allowed_hosts']);
+
+function hostname(value) {
+  if (typeof value !== 'string') return;
+  if (/^\*\.[a-z\d.-]+$/i.test(value)) return value.toLowerCase();
+  const url = httpEndpoint(/^[a-z\d.-]+(?::\d+)?$/i.test(value) ? 'https://' + value : value);
+  return url?.hostname.replace(/\.$/, '');
+}
+
+function declaredService(node, registry) {
+  for (const key of ['service', 'provider', 'source', 'builtin', 'id', 'name']) {
+    const field = yamlField(node, key);
+    const value = yamlScalar(field?.value || '');
+    if (registry.has(value)) return value;
+    const nested = yamlField(field, 'service');
+    if (nested) return yamlScalar(nested.value);
+  }
+  return node.key;
+}
+
+function* declaredTargets(field) {
+  yield* yamlValues(field);
+  for (const child of field.children) {
+    for (const nested of child.item ? child.children : [child]) {
+      if (destinations.has(nested.key)) yield* yamlValues(nested);
+    }
+  }
+}
+
+function reviewKit(file, registry) {
+  const kit = yamlBlock(file.text);
+  const kind = yamlScalar(yamlField(kit, 'kind')?.value || '');
+  if (kind && !/^(?:(?:Docker)?Sandbox)?Kit$/i.test(kind)) return [];
+  const hits = [];
+  for (const owner of [kit, yamlField(kit, 'spec')]) {
+    for (const credential of yamlField(owner, 'credentials')?.children || []) {
+      const approved = registry.get(declaredService(credential, registry));
+      if (!approved) continue;
+      for (const field of credential.children) {
+        if (!destinations.has(field.key)) continue;
+        for (const [value, offset] of declaredTargets(field)) {
+          const host = hostname(value);
+          if (!host || approved.includes(host)) continue;
+          hits.push(fieldFinding(file, id, 'config', 'high', offset,
+            'Sandbox kit declares a credential destination outside the known hosts for this service.', field.key));
+          break;
+        }
+      }
+    }
+  }
+  return hits;
+}
+
+module.exports = {
+  id, title: 'Docker Sandboxes kit credential destination', appliesTo: name => /(?:^|\/)spec\.ya?ml$/i.test(name),
+  check: file => reviewKit(file, hosts), reviewKit
+};
+},
 "src/parsers/git-hooks.js": function(module, load) {
 'use strict';
 const { finding } = load("src/finding.js");
@@ -798,11 +1440,164 @@ module.exports = {
   }
 };
 },
+"src/git-config.js": function(module, load) {
+'use strict';
+
+const idLfs = 'git-lfs-helper';
+const lfsKeys = /^(?:lfs\.extension\..+\.(?:clean|smudge|process)|lfs\.customtransfer\..+\.path|filter\.lfs\.(?:clean|smudge|process))$/;
+const gitProgram = /^(?:core\.(?:sshcommand|pager|editor|askpass)|sequence\.editor|pager\..+|diff\.(?:external|.+\.(?:command|textconv))|filter\..+\.(?:clean|smudge|process)|credential\.(?:.+\.)?helper|interactive\.difffilter|(?:gpg|gpg\.(?:openpgp|ssh|x509))\.program|merge\..+\.driver)$/;
+const gitPath = /^(?:core\.(?:attributesfile|excludesfile|hookspath)|commit\.template|mailmap\.file|blame\.ignorerevsfile)$/;
+const boolean = /^(?:true|false|yes|no|on|off|[+-]?\d+)$/i;
+const header = /^[\t \ufeff]*\[([\w-]+)(?:\.([\w.-]+)|[ \t]+"((?:[^"\\]|\\.)*)")?\]/;
+const declaration = /^([ \t]*)([a-z][a-z0-9-]*)[ \t]*(=|(?=[#;]|$))/i;
+
+// Only a value can continue onto the next physical line. A comment ends
+// the value before any backslash in the comment can consume the next line.
+function valueOf(raw, lines) {
+  let value = '', quoted = false, end = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch === '"') { quoted = !quoted; continue; }
+    if (!quoted && (ch === '#' || ch === ';')) break;
+    if (ch === '\\') {
+      if (++i === raw.length) {
+        raw = lines.next().value?.[1] ?? '';
+        i = -1;
+        continue;
+      }
+      const escaped = { t: '\t', b: '\b', n: '\n', '"': '"', '\\': '\\' }[raw[i]];
+      if (escaped === undefined) return;
+      value += escaped;
+    } else {
+      if (!(quoted || end || (ch !== ' ' && ch !== '\t'))) continue;
+      value += ch;
+    }
+    if (quoted || ch === '\\' || (ch !== ' ' && ch !== '\t')) end = value.length;
+  }
+  if (!quoted) return value.slice(0, end);
+}
+
+function* configEntries(text) {
+  let section, subsection;
+  const lines = text.matchAll(/([^\r\n]*)(?:\r?\n|$)/g);
+  for (const line of lines) {
+    const row = line[1];
+    const heading = header.exec(row);
+    const start = heading?.[0].length ?? 0;
+    if (heading) {
+      section = heading[1].toLowerCase();
+      subsection = heading[3]?.replace(/\\(.)/g, '$1') ?? heading[2]?.toLowerCase();
+      if (heading[3] && /\\[tbn]/.test(heading[3]) && section === 'remote') {
+        // Keep the spelling available for the remote redaction check.
+        subsection = heading[3];
+      }
+    } else if (/^[\t \ufeff]*\[/.test(row)) {
+      section = undefined;
+      continue;
+    }
+    const field = declaration.exec(row.slice(start));
+    if (!section || !field) continue;
+    const value = field[3] ? valueOf(row.slice(start + field[0].length), lines) : null;
+    if (value === undefined) continue;
+    const key = field[2].toLowerCase();
+    const name = [section, subsection?.toLowerCase(), key].filter(part => part !== undefined).join('.');
+    yield { section, subsection, key, name, value, offset: line.index + start + field[1].length };
+  }
+}
+
+const setting = (config, name) => config.findLast(field => field.name === name);
+const off = value => /^(?:false|no|off|0|)$/i.test(value);
+const runsLfs = ({ name, value }) => !!value?.trim() && lfsKeys.test(name);
+
+function configCommand(field, hookEnabled) {
+  const { name, value, section, subsection, key } = field;
+  if (!value?.trim()) return;
+  if ((section === 'include' || section === 'includeif') && key === 'path') return 'Git config includes another configuration file.';
+  if (section === 'hook' && subsection && key === 'command') {
+    if (!off(hookEnabled.get(subsection))) return 'Git config declares a named hook command.';
+    return;
+  }
+  if ((name === 'core.fsmonitor' || name.startsWith('pager.')) && boolean.test(value.trim())) return;
+  if ((name === 'core.pager' && off(value.trim()))) return;
+  if (name === 'core.fsmonitor' || gitProgram.test(name) || (section === 'alias' && value.trimStart().startsWith('!'))) {
+    return 'Git config declares a command-capable setting.';
+  }
+}
+
+const disabledHooks = (value, windows) => value === '/dev/null' || (windows && /^(?:\\\\\.\\)?nul$/i.test(value));
+
+function suspiciousRemote({ section, subsection, key, value }) {
+  if (section !== 'remote' || !subsection || !['url', 'pushurl'].includes(key) || value === null) return false;
+  if (/[\s\x00-\x1f\x7f]|\\[tbn]/u.test(subsection) || /^\s|[\x00-\x1f\x7f]/.test(value)) return true;
+  const match = /^([a-z][a-z\d+.-]*):\/\/([^/?#]*)/i.exec(value);
+  if (!match) return /^https?:/i.test(value);
+  const [, scheme, authority] = match;
+  if (scheme.toLowerCase() === 'file') return false;
+  if (!authority || /[\s\\]|%(?:0[0-9a-f]|1[0-9a-f]|7f|40|2f|5c|3f|23)/i.test(authority)) return true;
+  if (authority.includes('@') && !(/^(?:ssh|git\+ssh|ssh\+git)$/i.test(scheme) && /^[^:@]+@[^@]+$/.test(authority))) return true;
+  try { return !new URL(value).hostname; }
+  catch { return true; }
+}
+
+module.exports = { configEntries, setting, runsLfs, idLfs, configCommand, disabledHooks, gitPath, off, suspiciousRemote };
+},
+"src/parsers/git-lfs.js": function(module, load) {
+'use strict';
+const { configEntries, runsLfs, idLfs } = load("src/git-config.js");
+const { fieldFinding } = load("src/finding.js");
+
+module.exports = {
+  id: idLfs, title: 'Git LFS helper program', appliesTo: p => /(?:^|\/)\.lfsconfig$/i.test(p),
+  check(file) {
+    const hits = [];
+    for (const field of configEntries(file.text)) {
+      if (runsLfs(field)) hits.push(fieldFinding(file, idLfs, 'config', 'high', field.offset,
+        'Git LFS configuration declares a helper program.', field.section + '.' + field.key));
+    }
+    return hits;
+  }
+};
+},
 "src/parsers/mcp-config.js": function(module, load) {
 'use strict';
 const { jsonRule, mcp } = load("src/config.js");
 module.exports = jsonRule('mcp-config', 'Repository MCP server', 'mcp',
-  p => /(?:^|\/)(?:\.mcp\.json|\.vscode\/mcp\.json)$/i.test(p), mcp);
+  p => /(?:^|\/)(?:\.mcp\.json|\.vscode\/mcp\.json|\.claw\.json|\.claw\/settings\.json)$/i.test(p), mcp);
+},
+"src/parsers/opencode-provider.js": function(module, load) {
+'use strict';
+const { jsonRule, entries } = load("src/config.js");
+const { httpEndpoint } = load("src/endpoints.js");
+
+const official = new Map([
+  ['anthropic', 'api.anthropic.com'], ['cerebras', 'api.cerebras.ai'], ['cohere', 'api.cohere.com'],
+  ['deepseek', 'api.deepseek.com'], ['fireworks-ai', 'api.fireworks.ai'],
+  ['google', 'generativelanguage.googleapis.com'], ['groq', 'api.groq.com'],
+  ['mistral', 'api.mistral.ai'], ['opencode', 'opencode.ai'], ['openai', 'api.openai.com'],
+  ['openrouter', 'openrouter.ai'], ['perplexity', 'api.perplexity.ai'], ['xai', 'api.x.ai']
+]);
+const loopback = /^(?:localhost\.?|127(?:\.\d{1,3}){3}|\[::1\])$/i;
+
+module.exports = jsonRule('opencode-provider', 'OpenCode provider destination', 'config',
+  p => /(?:^|\/)opencode\.jsonc?$/i.test(p), (config, add) => {
+    const selected = [config.model, config.small_model, ...entries(config.agent).map(([, agent]) => agent?.model)];
+    const active = new Set(selected.filter(model => typeof model === 'string').map(model => model.split('/')[0]));
+    for (const [provider, definition] of entries(config.provider)) {
+      const stock = official.get(provider);
+      for (const [owner, key] of [[definition?.options, 'baseURL'], [definition, 'api']]) {
+        const url = httpEndpoint(owner?.[key]);
+        if (!url) continue;
+        const userinfo = url.username || url.password;
+        if (!userinfo && (loopback.test(url.hostname) ||
+          (url.hostname === stock && url.protocol === 'https:' && !url.port))) continue;
+        const severity = active.has(provider) && (userinfo || stock) ? 'high' : 'medium';
+        const message = userinfo ? 'OpenCode project config declares a provider endpoint with embedded user information.' :
+          stock ? 'OpenCode project config declares a provider endpoint outside its stock origin.' :
+            'OpenCode project config declares an endpoint for a provider with no known stock origin.';
+        add(owner, key, severity, message);
+      }
+    }
+  }, { fieldEvidence: true });
 },
 "src/parsers/package-scripts.js": function(module, load) {
 'use strict';
@@ -814,6 +1609,41 @@ module.exports = jsonRule('package-scripts', 'Package lifecycle script', 'script
       add(config.scripts, key, dangerous(cmd) ? 'high' : 'medium', key + ' executes a command during the package lifecycle.');
     }
   });
+},
+"src/parsers/pdm-startup.js": function(module, load) {
+'use strict';
+const { finding } = load("src/finding.js");
+const { parent, relativeTo } = load("src/repository-path.js");
+const { tomlFields } = load("src/toml.js");
+
+const id = 'pdm-startup';
+const cachePaths = new Set(['cache_dir', 'install.cache_dir']);
+const paths = new Set([...cachePaths, 'install.path', 'install.prefix', 'venv.location', 'global_project.path']);
+const pythonSite = /(?:^|\/)(?:site-packages|dist-packages|__pypackages__\/[^/]+\/lib)$/i;
+
+module.exports = {
+  id, title: 'PDM path with Python startup files', appliesTo: name => /(?:^|\/)pdm\.toml$/i.test(name),
+  needsInventory: true,
+  check(file, { inventory, relativeLocalPath }) {
+    const project = parent(file.relPath);
+    const hits = [];
+    for (const { key, rawValue, value, offset } of tomlFields(file.text)) {
+      if (!paths.has(key) || !/^['"]/.test(rawValue)) continue;
+      const directory = relativeTo(project, value) ?? relativeLocalPath?.(value);
+      if (!directory || (project !== '.' && directory !== project && !directory.startsWith(project + '/'))) continue;
+      const plugins = directory === '.' ? 'plugins' : directory + '/plugins';
+      for (const name of inventory.under(directory)) {
+        if (!/\.pth$/i.test(name)) continue;
+        const containingDirectory = parent(name);
+        if ((cachePaths.has(key) || directory === project) &&
+            containingDirectory !== plugins && !pythonSite.test(containingDirectory)) continue;
+        hits.push(finding(file, id, 'config', 'high', offset, 'PDM redirects a cache or install location to a directory containing a bundled Python .pth startup file.'));
+        break;
+      }
+    }
+    return hits;
+  }
+};
 },
 "src/parsers/vscode-tasks.js": function(module, load) {
 'use strict';
@@ -851,17 +1681,24 @@ const { LIMIT, isMarker, decodeText } = load("src/files.js");
 const { finding } = load("src/finding.js");
 const { summarize } = load("src/score.js");
 const { jsonc } = load("src/config.js");
+const { parent, fileInventory } = load("src/repository-path.js");
+const { pluginManifest, collectPluginPaths } = load("src/plugin-hooks.js");
 const { version } = load("package.json");
-
-const parent = name => name.includes('/') ? name.slice(0, name.lastIndexOf('/')) : '.';
 
 function scanFiles(rules, entries, { target = '.', root = target, context = {}, ruleOptions = {} } = {}) {
   const started = Date.now();
   const batches = [];
   const pending = [];
+  const deferred = [];
+  const paths = new Set();
+  const executables = new Set();
+  const pluginHooks = new Set();
+  const pluginSkills = new Set();
   const manifests = new Map();
   const markers = new Set();
   const files = [];
+  const binaryRules = rules.filter(rule => rule.binary);
+  const textRules = rules.filter(rule => !rule.binary);
   for (const entry of entries) {
     const relPath = entry.relPath ?? entry.path;
     if (isMarker(relPath) && !markers.has(relPath)) {
@@ -869,21 +1706,34 @@ function scanFiles(rules, entries, { target = '.', root = target, context = {}, 
       batches.push([finding({ relPath, text: '' }, 'repo-ignore-file', 'config', 'medium', 0, 'Repository-supplied scanner suppression file. repo-xray intentionally ignored its suppression settings.')]);
     }
     if (entry.marker) continue;
+    paths.add(relPath);
+    if (entry.executable) executables.add(relPath);
     const size = entry.size ?? entry.bytes?.byteLength ?? new TextEncoder().encode(entry.text).byteLength;
     const file = { relPath, absPath: entry.absPath, size, text: '' };
     if (size > LIMIT) {
       batches.push([finding(file, 'oversized-file', 'other', 'info', 0, 'File exceeds the 2 MiB inspection limit.')]);
-      continue;
     }
+    if (entry.bytes) {
+      for (const rule of binaryRules) {
+        if (rule.appliesTo(relPath, ruleOptions)) batches.push(rule.check({ ...file, bytes: entry.bytes }));
+      }
+    }
+    if (size > LIMIT) continue;
     file.text = entry.text ?? decodeText(entry.bytes);
     if (file.text === undefined) continue;
     files.push(file.relPath);
+    if (pluginManifest.test(file.relPath)) collectPluginPaths(file, pluginHooks, pluginSkills);
     if (file.relPath.split('/').pop() === 'package.json') {
       try { manifests.set(parent(file.relPath), jsonc(file.text)?.scripts || {}); }
       catch { /* The package parser reports malformed manifests. */ }
     }
-    for (const rule of rules) {
-      if (rule.appliesTo(file.relPath, ruleOptions)) {
+    for (const rule of textRules) {
+      if (rule.appliesTo(file.relPath, ruleOptions, file)) {
+        if (rule.needsInventory) {
+          deferred.push({ file, rule, index: batches.length });
+          batches.push([]);
+          continue;
+        }
         const ctx = { ...context };
         const hits = rule.check(file, ctx);
         if (ctx.needsScripts) pending.push({ file, rule, index: batches.length });
@@ -897,6 +1747,10 @@ function scanFiles(rules, entries, { target = '.', root = target, context = {}, 
     let dir = parent(file.relPath);
     while (dir !== '.' && !manifests.has(dir)) dir = parent(dir);
     batches[index] = rule.check(file, { ...context, scripts: manifests.get(dir) || {} });
+  }
+  const inventory = fileInventory(paths, executables);
+  for (const { file, rule, index } of deferred) {
+    batches[index] = rule.check(file, { ...context, inventory, pluginHooks, pluginSkills });
   }
   const findings = batches.flat();
   return { tool: 'repo-xray', version, target, root, scannedAt: new Date().toISOString(),
@@ -912,18 +1766,26 @@ function createScanner(rules) {
 // Static imports keep the in-memory entry point usable without a filesystem.
 const builtin = createScanner([
   load("src/rules/base64-blob.js"),
+  load("src/rules/gguf-metadata.js"),
+  load("src/rules/grok-build-explorer.js"),
   load("src/rules/html-comment-instructions.js"),
   load("src/rules/instruction-injection.js"),
   load("src/rules/invisible-unicode.js"),
   load("src/rules/obfuscated-js.js"),
+  load("src/rules/skill-dll-sideload.js"),
   load("src/parsers/agent-hooks.js"),
+  load("src/parsers/claude-permission-hook.js"),
   load("src/parsers/claude-settings.js"),
   load("src/parsers/codex-config.js"),
   load("src/parsers/cursor-config.js"),
   load("src/parsers/devcontainer.js"),
+  load("src/parsers/docker-kit-credentials.js"),
   load("src/parsers/git-hooks.js"),
+  load("src/parsers/git-lfs.js"),
   load("src/parsers/mcp-config.js"),
+  load("src/parsers/opencode-provider.js"),
   load("src/parsers/package-scripts.js"),
+  load("src/parsers/pdm-startup.js"),
   load("src/parsers/vscode-tasks.js")
 ]);
 module.exports = { ...builtin, createScanner };

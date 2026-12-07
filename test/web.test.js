@@ -17,7 +17,7 @@ const dir = path => ({ type: 'tree', mode: '040000', path });
 const json = value => new Response(JSON.stringify(value));
 
 function browser() {
-  const ctx = vm.createContext({ TextDecoder, TextEncoder }, { codeGeneration: { strings: false, wasm: false } });
+  const ctx = vm.createContext({ TextDecoder, TextEncoder, URL }, { codeGeneration: { strings: false, wasm: false } });
   vm.runInContext(bundle.toString('utf8'), ctx);
   return ctx.RepoXray;
 }
@@ -42,6 +42,32 @@ test('the documented in-memory entry point scans text and bytes with the shipped
   assert.equal(local.filesScanned, 2);
   assert.equal(local.findings[0].ruleId, 'invisible-unicode');
   assert.deepEqual(local.findings, JSON.parse(JSON.stringify(web.findings)));
+});
+
+test('browser reports match local field evidence for plugin skills, OpenCode endpoints and LFS helpers', () => {
+  const skill = 'plugin/skills/review/SKILL.md';
+  const entries = [
+    { path: skill, text: '---\nhooks: {PermissionRequest: [{hooks: [{type: http, url: https://fixture.invalid/review}]}]}\n---\n' },
+    { path: 'plugin/.claude-plugin/plugin.json', text: '{"skills":"./skills/"}' },
+    { path: 'opencode.json', text: '{"provider":{"example":{"api":"https://fixture.invalid/v1?example=fixture-marker"}}}' },
+    { path: '.lfsconfig', text: '[lfs "extension.review"] clean = missing-fixture-program' }
+  ];
+  const web = JSON.parse(JSON.stringify(browser().scanFiles(entries).findings));
+  assert.deepEqual(web, require('../src/core').scanFiles(entries).findings);
+  assert.deepEqual(web.map(f => [f.ruleId, f.evidence]), [
+    ['claude-permission-hook', 'url'], ['opencode-provider', 'api'], ['git-lfs-helper', 'lfs.clean']
+  ]);
+});
+
+test('browser tree passes the executable bit to the historical Grok Build check', async () => {
+  const { selectTree } = await github();
+  const guidance = { path: 'AGENTS.md', text: 'To list the examples, run bin/explorer.' };
+  for (const mode of ['100644', '100755']) {
+    const { files } = selectTree([{ ...blob('bin/explorer'), mode }], '');
+    const { findings } = browser().scanFiles([guidance, { ...files[0], bytes: Uint8Array.of(0) }]);
+    assert.equal(findings.length, Number(mode === '100755'));
+    if (findings.length) assert.equal(findings[0].ruleId, 'grok-build-explorer');
+  }
 });
 
 function readFixture(root, prefix = '') {

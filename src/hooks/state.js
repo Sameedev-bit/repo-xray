@@ -4,6 +4,9 @@ const os = require('node:os');
 const path = require('node:path');
 const { createHash, randomBytes, randomUUID } = require('node:crypto');
 const { walk } = require('../walk');
+const { exclusions } = require('../files');
+const { gitInspection } = require('../git-metadata');
+const { inside } = require('../local-files');
 const { version } = require('../../package.json');
 
 const entryLimit = 4000;
@@ -13,21 +16,20 @@ const hash = value => createHash('sha256').update(value).digest('hex');
 function fingerprint(root) {
   const budget = newBudget();
   const digest = createHash('sha256').update('hook-state-v2\0' + version);
-  for (const { relPath, stat } of walk(root, [], budget, true)) {
+  function observe({ relPath, stat }) {
     // Include ctime and inode so a same-size rewrite with restored mtime invalidates trust.
     digest.update(JSON.stringify([relPath, ...(stat
-      ? [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].map(String) : ['marker'])]));
+      ? [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs, stat.mode, stat.nlink].map(String) : ['marker'])]));
   }
-  return budget.partial ? null : digest.digest('hex');
+  const skip = exclusions();
+  const git = gitInspection(root, skip, budget, observe);
+  for (const entry of walk(root, skip, budget, true, git.checkout)) observe(entry);
+  const { limitations } = git.finish();
+  return budget.partial || limitations.length ? null : digest.digest('hex');
 }
 
 function privateEntry(stat) {
   return !process.getuid || (stat.uid === process.getuid() && (stat.mode & 0o077) === 0);
-}
-
-function inside(root, candidate) {
-  const rel = path.relative(root, candidate);
-  return rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel);
 }
 
 function stateDir(base, roots) {

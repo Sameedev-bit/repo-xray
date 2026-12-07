@@ -3,6 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { LIMIT, isMarker, exclusions, prefix } = require('./files');
+const { headerLimit, isGguf } = require('./gguf');
+const { inside, relative, verifyBoundary, directoryEntries, readRegular } = require('./local-files');
 
 function localDirectory(target) {
   const requested = path.resolve(target);
@@ -15,54 +17,39 @@ function localDirectory(target) {
 
 function localContext(directory) {
   return { root: directory, isLocalAbsolute(candidate) {
-    const rel = path.relative(directory, candidate);
-    return !!rel && rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel);
+    return path.relative(directory, candidate) !== '' && inside(directory, candidate);
+  }, relativeLocalPath(candidate) {
+    if (typeof candidate === 'string' && path.isAbsolute(candidate) && !/^[\\/]{2}/.test(candidate) && inside(directory, candidate)) {
+      return relative(directory, candidate) || '.';
+    }
   } };
 }
 
-// Hook walks also cap directory enumeration, including a single very wide directory.
-function directoryEntries(dir, budget) {
-  if (!budget) return fs.readdirSync(dir, { withFileTypes: true });
-  const entries = [];
-  const handle = fs.opendirSync(dir);
-  try {
-    let entry;
-    while ((entry = handle.readSync()) !== null) {
-      if (budget.remaining === 0) {
-        budget.partial = true;
-        break;
-      }
-      budget.remaining--;
-      entries.push(entry);
-    }
-  } finally { handle.closeSync(); }
-  return entries;
-}
-
-function* walk(root, ignores = [], budget, metadataOnly = false) {
+function* walk(root, ignores = [], budget, metadataOnly = false, checkout) {
   const skip = Array.isArray(ignores) ? exclusions(ignores) : ignores;
-  function verifyBoundary(candidate) {
-    const relative = path.relative(root, fs.realpathSync(candidate));
-    if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
-      throw Error('Path changed or resolved outside the scan root');
-    }
-  }
+  let modelHeaders = 4;
   function* visitEntry(dir, parent, entry) {
     const name = entry.name;
     const relPath = parent ? parent + '/' + name : name;
     if (name.toLowerCase() === 'node_modules' || skip.matches(relPath)) return;
-    if (path.posix.basename(parent).toLowerCase() === '.git' && name !== 'hooks') return;
     const absPath = path.join(dir, name);
+    if (name.toLowerCase() === '.git') {
+      checkout?.(absPath);
+      return;
+    }
     const marker = isMarker(relPath);
     if (marker) yield { relPath, absPath, marker, text: '', size: 0 };
-    if (entry.isSymbolicLink()) return;
+    if (entry.isSymbolicLink()) {
+      if (metadataOnly) yield { relPath, stat: fs.lstatSync(absPath, { bigint: true }) };
+      return;
+    }
     if (entry.isDirectory()) {
       if (budget?.remaining === 0) { budget.partial = true; return; }
       yield* visit(absPath, relPath);
       return;
     }
-    if (!entry.isFile() || name === '.git') return;
-    verifyBoundary(dir);
+    if (!entry.isFile()) return;
+    verifyBoundary(root, dir);
     if (metadataOnly) {
       const stat = fs.lstatSync(absPath, { bigint: true });
       if (stat.isFile()) yield { relPath, stat };
@@ -71,29 +58,20 @@ function* walk(root, ignores = [], budget, metadataOnly = false) {
     const original = fs.lstatSync(absPath);
     if (!original.isFile()) return;
     const size = original.size;
+    const executable = process.platform !== 'win32' && (original.mode & 0o111) !== 0;
     if (size > LIMIT) {
-      yield { relPath, absPath, size, oversized: true, text: '' };
+      let bytes;
+      if (modelHeaders > 0 && isGguf(relPath)) {
+        modelHeaders--;
+        bytes = readRegular(root, absPath, original, headerLimit);
+      }
+      yield { relPath, absPath, size, bytes, executable };
       return;
     }
-    const fd = fs.openSync(absPath, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0));
-    try {
-      verifyBoundary(absPath);
-      const current = fs.fstatSync(fd);
-      if (!current.isFile() || current.dev !== original.dev || current.ino !== original.ino) throw Error('File changed during scan');
-      const buffer = Buffer.alloc(size + 1);
-      let used = 0;
-      while (used < buffer.length) {
-        const n = fs.readSync(fd, buffer, used, buffer.length - used, null);
-        if (!n) break;
-        used += n;
-      }
-      if (used !== size) throw Error('File changed during scan');
-      const bytes = buffer.subarray(0, used);
-      yield { relPath, absPath, size, bytes };
-    } finally { fs.closeSync(fd); }
+    yield { relPath, absPath, size, bytes: readRegular(root, absPath, original), executable };
   }
   function* visit(dir, parent) {
-    verifyBoundary(dir);
+    verifyBoundary(root, dir);
     const entries = directoryEntries(dir, budget).sort((a,b) => a.name < b.name ? -1 : 1);
     for (const entry of entries) {
       try { yield* visitEntry(dir, parent, entry); }

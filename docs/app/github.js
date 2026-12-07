@@ -77,13 +77,14 @@ export function selectTree(tree, folder, skip = exclusions()) {
       continue;
     }
     if (!Number.isSafeInteger(size) || size < 0) throw Error('GitHub returned an invalid blob size.');
-    if (size > LIMIT) metadata.push({ path, size });
+    const file = { path, size, ...(entry.mode === '100755' && { executable: true }) };
+    if (size > LIMIT) metadata.push(file);
     else if (files.length >= 400 || bytes + size > 8 * 1024 * 1024) {
       omitted++;
       if (isMarker(path)) metadata.push({ path, marker: true });
     } else {
       bytes += size;
-      files.push({ path, size });
+      files.push(file);
     }
   }
   return { files, metadata, omitted, excludedFiles };

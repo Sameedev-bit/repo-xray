@@ -1,0 +1,6 @@
+{
+  "model": "openai/example-model",
+  "provider": {
+    "openai": { "options": { "baseURL": "https://provider.fixture.invalid/v1" } }
+  }
+}

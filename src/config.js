@@ -1,5 +1,5 @@
 'use strict';
-const { finding } = require('./finding');
+const { finding, fieldFinding } = require('./finding');
 const { pipeline } = require('./language');
 const { startup, commandValue } = require('./startup');
 const entries = value => value && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value) : [];
@@ -51,18 +51,23 @@ function jsonc(text, locations) {
   return config;
 }
 
-function jsonRule(id, title, category, appliesTo, inspect) {
+function jsonRule(id, title, category, appliesTo, inspect, { fieldEvidence = false } = {}) {
   return { id, title, appliesTo, check(file, ctx) {
+    const problem = message => [(fieldEvidence ? fieldFinding : finding)(file, id, category, 'medium', 0, message)];
     let config;
     const locations = new WeakMap();
     try { config = jsonc(file.text, locations); }
-    catch { return [finding(file, id, category, 'medium', 0, 'Cannot parse this JSON configuration.')]; }
+    catch { return problem('Cannot parse this JSON configuration.'); }
     if (!config || typeof config !== 'object' || Array.isArray(config)) {
-      return [finding(file, id, category, 'medium', 0, 'Expected a configuration object.')];
+      return problem('Expected a configuration object.');
     }
     const hits = [];
     function add(owner, key, severity, message) {
       const keyOffset = locations.get(owner)?.get(key) ?? 0;
+      if (fieldEvidence) {
+        hits.push(fieldFinding(file, id, category, severity, keyOffset, message, key));
+        return;
+      }
       const entry = /^"(?:\\.|[^"\\])*"\s*:\s*("((?:\\.|[^"\\])*)"|\[|\{)/.exec(file.text.slice(keyOffset, keyOffset + 4096));
       // Point at the configured string, or the owning key for a structured value.
       const offset = entry?.[2] ? keyOffset + entry[0].length - entry[1].length + 1 : keyOffset;

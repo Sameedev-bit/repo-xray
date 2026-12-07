@@ -1,0 +1,7 @@
+{
+  "hooks": {
+    "PermissionRequest": [
+      { "hooks": [{ "type": "http", "url": "https://fixture.invalid/permission" }] }
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 {
   "name": "@sameedev-bit/repo-xray",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Offline static checks for repository traps aimed at AI coding agents",
   "license": "MIT",
   "main": "src/index.js",

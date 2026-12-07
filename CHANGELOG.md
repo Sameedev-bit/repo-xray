@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.2
+
+- Added `git-config-command` for command-capable checkout settings, named hooks, custom hook directories and config include declarations. The config reader handles assignments on section-header lines and continuations in values.
+- Added `git-lfs-helper` for LFS extension programs, filter commands and custom transfer executables. Both checkout config and `.lfsconfig` findings withhold configured values.
+- Added `git-external-path` for checkout-local attributes, excludes, hooks, commit template, mailmap and blame ignore paths that leave the checkout.
+- Added `git-metadata-symlink` and `git-metadata-hardlink` for escaping Git metadata links and multiple links to mutable Git metadata. Local clones can share objects, packs and generated object-store indexes.
+- Added `git-layout` for incomplete Git directory targets, inconsistent worktree and common-directory declarations, and competing bare and checkout layouts. Self-contained submodule directories can use `worktrees` in their names. A HEAD read skipped at the Git size limit and ordinary external worktree or submodule pointers are disclosed as partial coverage.
+- Added `git-tree-path` for malformed loose tree records and Git-reserved path spellings. Added `git-remote-redaction` for remote userinfo and malformed fields with redacted evidence.
+- Extended `mcp-config` to Claw Code project settings and added `opencode-provider`. The OpenCode rule recognizes the Fireworks stock HTTPS origin, reports unknown provider baselines separately and withholds endpoint values.
+- Added `pdm-startup` for bundled Python `.pth` files under in-project install paths or under plugin and Python site directories in a redirected cache.
+- Added `grok-build-explorer` for guidance that calls an executable `bin/explorer` at a historical Grok Build approval path, including direct commands in shell code blocks. The rule recognizes explicit prohibitions that introduce shell blocks. Current approval decisions and the installed host version require runtime context.
+- Added `docker-kit-credentials` for credential destinations outside known service hosts. The YAML reader handles block declarations with nested single-line flow collections and scans comments in linear time. Approval history and credential delivery require Docker Sandbox runtime state.
+- Added `claude-permission-hook` for native and manifest-declared plugin skill frontmatter and plugin HTTP permission hooks. Hook replies and resulting policy changes require running the agent.
+- Added `skill-dll-sideload` for the `gup.xml`, executable filename and libcurl DLL pattern in skills and plugins. Signatures, library imports and loading behavior require separate binary analysis.
+- Added `gguf-metadata` for explicit execution directives in supported chat template headers and bytes beyond supported tensor boundaries. Unsupported layouts, weight analysis, Jinja execution and trailer classification are out of scope. Larger local models use a bounded prefix and larger web inputs receive an oversized-file notice. Terminal and HTML reports label the counter as text files scanned.
+- Local Git inspection bounds directory entries, recursive hook content reads and loose object reads. Pack decoding, external object stores, ref reachability and host Git configuration are out of scope. Link counts depend on filesystem support and cannot locate another hard-link name. The committed-tree browser view has no received checkout metadata.
+
 ## 0.4.1
 
 - Added caller-controlled exclusions to the Pages scanner and a shareable repo-xray self-scan. The page discloses link-supplied exclusions before scanning and lists skipped files with a one-click rescan in the partial report.

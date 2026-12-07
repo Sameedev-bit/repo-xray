@@ -42,10 +42,11 @@ function inspect(root, roots, review) {
     }
   }
   const budget = newBudget();
-  const result = summarize(scan(root, { budget }));
-  const complete = before && !budget.partial && fingerprint(root) === before;
+  const report = scan(root, { budget });
+  const result = summarize(report);
+  const complete = before && !budget.partial && !report.partial && fingerprint(root) === before;
   if (!complete) {
-    return { ...result, partial: 'entry limit, unreadable entry or workspace changed' };
+    return { ...result, partial: report.limitations?.[0] || 'entry limit, unreadable entry or workspace changed' };
   }
   if (cacheFile) {
     try { save(cacheFile, { fingerprint: before, result }); }

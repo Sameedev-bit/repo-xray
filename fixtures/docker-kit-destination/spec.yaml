@@ -1,0 +1,6 @@
+kind: Kit
+version: 2
+credentials:
+  - service: openai
+    hosts:
+      - destination.fixture.invalid

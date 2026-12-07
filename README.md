@@ -12,7 +12,7 @@ On November 17, 2026, Bitdefender Labs reported 22 malicious GitHub links target
 
 Paste a public GitHub repository URL and select **Scan**. To skip files or directories, enter one relative path per line in **Exclude paths**. Findings link to the inspected commit. Shared links prefill the fields and wait for a click. [Try it in your browser](https://sameedev-bit.github.io/repo-xray/)
 
-The full scan of repo-xray is **BLOCKED** because the repository ships deliberately unsafe test cases. The self-scan example sets `ignore=fixtures,test` to reproduce the public portion of `npm run self-scan`. The result is **Partial · CLEAN**. Expand the exclusion count to see the skipped files, or select **Clear exclusions and rescan** to inspect the fixtures too. [Open the prefilled self-scan](https://sameedev-bit.github.io/repo-xray/?repo=Sameedev-bit/repo-xray&ignore=fixtures,test)
+The full scan of repo-xray is **BLOCKED** because the repository ships deliberate trap fixtures. The browser self-scan sets `ignore=fixtures,test` and reports **Partial · CLEAN** for the committed tree. Expand the exclusion count to see the skipped files, or select **Clear exclusions and rescan** to inspect the fixtures too. The local self-scan also discloses the `.refs` exclusion and reports when Git metadata outside the scan root was skipped. [Open the prefilled self-scan](https://sameedev-bit.github.io/repo-xray/?repo=Sameedev-bit/repo-xray&ignore=fixtures,test)
 
 Use `owner/repo`, a GitHub URL, or a folder URL such as `github.com/owner/repo/tree/main/docs`. Add `?ref=tag-or-commit` to a repository name to choose a ref. For a branch containing a slash, use `owner/repo?ref=feature%2Fdemo` or `github.com/owner/repo/tree/feature/demo/docs?ref=feature%2Fdemo`.
 
@@ -24,18 +24,18 @@ Only committed entries in the selected folder are in scope. Symlinks, submodules
 
 ## Install
 
-Use Node.js 18 or later. The npm commands below target v0.4.1 once the maintainer publishes it. The source commands work with a reviewed checkout.
+Use Node.js 18 or later. The npm commands below target v0.4.2 once the maintainer publishes it. The source commands work with a reviewed checkout.
 
 Run once from a trusted working directory. The first package download requires network access.
 
 ```sh
-npx @sameedev-bit/repo-xray@0.4.1 ./candidate
+npx @sameedev-bit/repo-xray@0.4.2 ./candidate
 ```
 
 For a global install, use the same scoped package name. The executable is `repo-xray`.
 
 ```sh
-npm i -g @sameedev-bit/repo-xray@0.4.1
+npm i -g @sameedev-bit/repo-xray@0.4.2
 repo-xray ./candidate
 ```
 
@@ -86,8 +86,15 @@ In the CLI, a GitHub URL selects an anonymous, shallow clone of the default bran
 | `obfuscated-js`, `base64-blob` | Dense JavaScript, dynamic evaluation, related decoder calls, ROT13, hex and high-entropy strings. A base64 finding includes evidence of a decoded command or URL. |
 | `claude-settings`, `codex-config`, `cursor-config` | Claude command hooks and permission grants, Codex approval and sandbox settings, notify and startup commands, hook tables and MCP declarations, Cursor command hooks, MCP definitions and forced instruction rules. |
 | `agent-hooks` | Gemini CLI settings hooks and startup commands, Copilot command hooks in `.github/hooks/*.json`, and VS Code hook files under `.vscode/hooks/`. |
-| `mcp-config`, `vscode-tasks` | MCP launch commands and sensitive environment references, VS Code folder-open tasks and selected auto-approval or terminal startup settings. |
+| `mcp-config`, `vscode-tasks` | MCP launch commands and sensitive environment references, including Claw Code's `.claw.json` and `.claw/settings.json`. Also checks VS Code folder-open tasks and selected auto-approval or terminal startup settings. |
 | `package-scripts`, `git-hooks`, `devcontainer` | npm install and prepare scripts, Git/Husky hooks and dev container lifecycle commands. A routine in-container npm install still earns a medium finding because it can run dependency scripts. |
+| `git-config-command`, `git-lfs-helper` | Checkout-local Git command settings, named hooks, custom hook directories, includes, and Git LFS programs including custom transfer adapters. The LFS rule also checks `.lfsconfig`. |
+| `git-external-path`, `git-layout` | Configured paths outside the checkout, incomplete Git directory targets, divergent worktree records, and competing bare and checkout layouts. |
+| `git-metadata-symlink`, `git-metadata-hardlink`, `git-tree-path`, `git-remote-redaction` | Escaping Git metadata links, multiply linked mutable metadata, malformed records and reserved names in loose trees, and remote credential or formatting hazards. |
+| `opencode-provider`, `pdm-startup` | OpenCode HTTP(S) endpoint overrides and custom provider endpoints, plus PDM install paths or cache plugin and Python site directories containing bundled `.pth` files. |
+| `grok-build-explorer`, `docker-kit-credentials` | Invocation guidance including shell code blocks for an executable at the historical `bin/explorer` approval path, and Docker Sandboxes kit destinations outside known service hosts. |
+| `claude-permission-hook`, `skill-dll-sideload` | PermissionRequest hooks in native or plugin skill frontmatter and plugin JSON, and the `gup.xml` plus executable and adjacent libcurl filename pattern. |
+| `gguf-metadata` | Explicit execution directives in supported GGUF chat templates and trailing bytes beyond the final declared tensor and its alignment padding. |
 | `oversized-file`, `repo-ignore-file` | An info finding identifies a regular file over 2 MiB. A medium finding identifies recognized repository-supplied scanner suppression filenames. |
 
 ## Exclusions and trust
@@ -135,7 +142,7 @@ console.log(report.verdict, report.counts);
 
 ## Example reports
 
-These reports show three of the 11 harmless fixtures in this checkout. Open a report locally to explore the evidence. [Invisible ink](docs/screenshots/invisible-ink.html)
+These reports show three harmless fixtures in this checkout. Open a report locally to explore the evidence. [Invisible ink](docs/screenshots/invisible-ink.html)
 
 | [Sealed setup](docs/screenshots/sealed-setup.html) | [Startup hook](docs/screenshots/startup-hook.html) |
 | --- | --- |
@@ -166,7 +173,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - uses: Sameedev-bit/repo-xray@v0.4.1
+      - uses: Sameedev-bit/repo-xray@v0.4.2
         id: xray
         with:
           path: .
@@ -200,7 +207,13 @@ The integration guide includes marketplace and offline install paths, standalone
 
 This is static heuristic analysis. A CLEAN verdict requires a score of at least 90 and permits only low or info findings. Legitimate automation can trigger findings, and malicious content can evade the rules. Review the evidence before deciding whether to open the project. Runtime containment requires a separate sandbox.
 
-Scan a stable checkout on a local filesystem. A link or junction selected as the scan root produces a scan error. The walker skips linked entries, binary data containing NUL bytes (apart from BOM-marked UTF-16 text), `node_modules`, and Git internals other than hooks. The file-size cap applies before decoding. JSON parsers support comments and trailing commas. The Codex reader recognizes a focused TOML subset. A CLI URL scan covers the default branch checkout. Oversized files, skipped directories, other branches and subsequent changes need separate review.
+Scan a stable checkout on a local filesystem. A link or junction selected as the scan root produces a scan error. The working-tree walker skips symlink contents and `node_modules`. Text rules skip binary data containing NUL bytes apart from BOM-marked UTF-16 text. Inventory checks can use admitted binary filenames. The report's file counter counts text files, and binary checks can still produce findings. JSON supports comments and trailing commas. The YAML checks cover block forms, including single-line flow collections nested within them. A CLI URL scan covers the default branch checkout.
+
+Local Git checks read selected metadata with entry, depth and size limits. Files under `.git/hooks/`, including nested helpers, share those limits and an 8 MiB content budget. Ordinary linked worktree and submodule pointers can reference external Git directories. Those directories are skipped without inspection and reported as partial coverage. The layout rule flags unexpected external pointer shapes and inconsistencies it can verify from the scanned files. Git config excerpts withhold values and subsection names. On supported filesystems, link counts identify mutable metadata with multiple names. Standard object files, packs and generated object-store indexes can be hard-linked during a local clone. Tree checks cover sampled, size-bounded SHA-1 and SHA-256 loose objects. Packed objects, alternates and reachability analysis are outside the check.
+
+Provider and credential checks compare explicit destinations with known service hosts. OpenCode reports endpoints with an unknown provider baseline for review. The OpenCode, Docker kit and Claude permission rules identify fields and their locations while withholding configured values. Endpoint ownership, earlier approvals, permission replies and actual credential delivery require runtime evidence. The Grok Build finding identifies a historical path and invocation guidance. The local rule uses the POSIX executable bit and the browser uses the commit's blob mode. DLL adjacency indicates a bundle for review. Verifying publisher identity or proving side-loading needs separate binary analysis.
+
+GGUF checks read at most the first 1 MiB of little-endian v2/v3 headers. The trailer check requires a supported tensor type and complete tensor table. It allows declared alignment padding. The template check searches for explicit execution patterns without interpreting Jinja. Both are review signals. Local scans read prefixes of up to four models larger than 2 MiB. The web scanner checks GGUF within its regular download limits. Oversized files, skipped directories, uninspected model data and subsequent changes need separate review.
 
 NVIDIA SkillSpector reviews skills and plugins before installation and accepts Git repositories among its inputs. Snyk Agent Scan discovers installed agent components and can also scan a specified MCP configuration or skill. repo-xray checks the instruction files and workspace automation in a candidate checkout before an agent opens it. Their coverage overlaps. [NVIDIA SkillSpector guide](https://docs.nvidia.com/skills/scanning-agent-skills) · [Snyk Agent Scan](https://github.com/snyk/agent-scan)
 
@@ -211,4 +224,4 @@ npm test
 npm run self-scan
 ```
 
-Tests compare the browser bundle, local API and CLI against all 11 fixture expectations. After changing scanner code, regenerate the committed Pages bundle with `npm run build:web`. GitHub Pages serves the static site from the `/docs` folder on `main` when branch publishing is enabled. The self-scan excludes intentional trap fixtures, test inputs and local reference material in `.refs/`. The test suite exercises GitHub clone handling offline and substitutes a recorder for the report opener.
+Tests compare the browser bundle, local API and CLI against all 27 committed fixture expectations. The suite also generates Git metadata and checks historical executable modes with inert inputs. After changing scanner code, regenerate the committed Pages bundle with `npm run build:web`. GitHub Pages serves the static site from the `/docs` folder on `main` when branch publishing is enabled. The self-scan excludes intentional trap fixtures, test inputs and local reference material in `.refs/`. The test suite exercises GitHub clone handling offline and substitutes a recorder for the report opener.

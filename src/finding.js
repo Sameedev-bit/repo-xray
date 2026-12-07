@@ -6,7 +6,7 @@ function reveal(value) {
 }
 
 const lineCache = new WeakMap();
-function finding(file, ruleId, category, severity, offset, message, hidden, length) {
+function lineAt(file, offset) {
   let starts = lineCache.get(file);
   if (!starts) {
     starts = [0];
@@ -19,7 +19,11 @@ function finding(file, ruleId, category, severity, offset, message, hidden, leng
     if (starts[mid] > offset) hi = mid;
     else lo = mid;
   }
-  const start = starts[lo];
+  return { line: lo + 1, start: starts[lo], end: starts[lo + 1] ?? file.text.length };
+}
+
+function finding(file, ruleId, category, severity, offset, message, hidden, length) {
+  const { line, start, end: lineEnd } = lineAt(file, offset);
   // Bound the encoded prefix as well as the source window, so an invisible
   // prefix cannot consume the space needed for the matched text.
   let from = offset;
@@ -30,7 +34,7 @@ function finding(file, ruleId, category, severity, offset, message, hidden, leng
     prefixLength += reveal(file.text.slice(prev, from)).length;
     from = prev;
   }
-  const end = Math.min(starts[lo + 1] ?? file.text.length, from + 202);
+  const end = Math.min(lineEnd, from + 202);
   const matchLength = length ?? (/^[\w.-]+/u.exec(file.text.slice(offset, offset + 200))?.[0].length || 1);
   let evidence = '', markedEnd = prefixLength;
   const glyphs = [];
@@ -44,10 +48,17 @@ function finding(file, ruleId, category, severity, offset, message, hidden, leng
     if (pos < offset + matchLength) markedEnd = evidence.length;
     pos += ch.length;
   }
-  return { ruleId, severity, file: file.relPath, line: lo + 1,
+  return { ruleId, severity, file: file.relPath, line,
     column: offset - start + 1, message, evidence, evidenceSpan: [prefixLength, markedEnd], category,
     ...(glyphs.length ? { glyphs } : {}),
     ...(hidden ? { hidden: hidden.slice(0, 512).replace(/[\uD800-\uDBFF]$/, '') } : {}) };
 }
 
-module.exports = { finding, reveal };
+function fieldFinding(file, ruleId, category, severity, offset, message, field = '') {
+  const { line, start } = lineAt(file, offset);
+  const evidence = reveal(field).slice(0, 200);
+  return { ruleId, severity, file: file.relPath, line, column: offset - start + 1,
+    message, evidence, evidenceSpan: [0, evidence.length], category };
+}
+
+module.exports = { finding, fieldFinding, reveal };

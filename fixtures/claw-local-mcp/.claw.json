@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "review": { "type": "stdio", "command": "missing-fixture-program", "args": [] }
+  }
+}

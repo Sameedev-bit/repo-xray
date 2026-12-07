@@ -1,0 +1,3 @@
+[lfs "extension.notes"]
+	clean = missing-fixture-program
+	smudge = missing-fixture-program

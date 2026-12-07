@@ -78,12 +78,13 @@ ${filters.join('\n')}
 </style></head><body><div class="wrap">
 <header class="mast"><b><span class="reticle" aria-hidden="true"></span>repo-xray</b><span>Repository scan report</span></header>
 <section class="film ${verdict}" aria-label="Scan summary"><div class="subject"><span class="eyebrow">Repository</span><h1>${escape(report.root)}</h1>
-<div class="verdict"><i></i>${report.excluded?.length ? 'Partial · ' : ''}${verdict}</div>
-${report.excluded?.length ? '<p>' + escape(describeExclusions(report.excluded)) + '</p>' : ''}</div>
+<div class="verdict"><i></i>${report.partial ? 'Partial · ' : ''}${verdict}</div>
+${report.excluded?.length ? '<p>' + escape(describeExclusions(report.excluded)) + '</p>' : ''}
+${(report.limitations || []).map(text => '<p>' + escape(text) + '</p>').join('')}</div>
 <div class="instrument"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ticks" cx="60" cy="60" r="56"/><circle class="track" cx="60" cy="60" r="48"/><circle class="arc" cx="60" cy="60" r="48" pathLength="100" stroke-dasharray="${score} 100"/></svg>
 <div><strong>${score}</strong><span>/100</span></div></div></section>
-<div class="metrics"><b>${escape(report.filesScanned)} files scanned</b>${levels.map(s => `<span class="chip ${s}"><i></i>${Number(report.counts[s]) || 0} ${s}</span>`).join('')}</div>
-<main><nav aria-label="Scanned files"><div class="navhead"><h2>File tree</h2><a href="#all">Show all</a></div><div class="tree">${branches(tree) || 'No scanned files.'}</div></nav>
+<div class="metrics"><b>${escape(report.filesScanned)} text ${report.filesScanned === 1 ? 'file' : 'files'} scanned</b>${levels.map(s => `<span class="chip ${s}"><i></i>${Number(report.counts[s]) || 0} ${s}</span>`).join('')}</div>
+<main><nav aria-label="Scanned files"><div class="navhead"><h2>File tree</h2><a href="#all">Show all</a></div><div class="tree">${branches(tree) || 'No files to display.'}</div></nav>
 <section class="results" id="all"><h2>Findings</h2>${groups || '<p class="empty">No findings in this scan.</p>'}${groups ? '<p class="empty filtered">No findings in this file.</p>' : ''}</section></main>
 <section class="legend" aria-label="Severity legend">${levels.map((s,i) => `<div class="${s}"><b><i></i>${s}</b><span>${meanings[i]}</span></div>`).join('')}</section>
 <footer>repo-xray <span>Static analysis · Offline report</span></footer></div></body></html>`;

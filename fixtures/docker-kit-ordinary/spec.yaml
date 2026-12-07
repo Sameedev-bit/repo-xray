@@ -1,0 +1,6 @@
+kind: Kit
+version: 2
+credentials:
+  - service: openai
+  - service: local-example
+    hosts: [tools.fixture.invalid]

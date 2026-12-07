@@ -60,5 +60,69 @@
   "clean-repo": {
     "verdict": "CLEAN",
     "rules": []
+  },
+  "git-lfs-program": {
+    "verdict": "WARN",
+    "rules": ["git-lfs-helper"]
+  },
+  "git-lfs-url-only": {
+    "verdict": "CLEAN",
+    "rules": []
+  },
+  "claw-local-mcp": {
+    "verdict": "WARN",
+    "rules": ["mcp-config"]
+  },
+  "claw-preferences": {
+    "verdict": "CLEAN",
+    "rules": []
+  },
+  "opencode-provider-override": {
+    "verdict": "WARN",
+    "rules": ["opencode-provider"]
+  },
+  "opencode-stock-providers": {
+    "verdict": "CLEAN",
+    "rules": []
+  },
+  "pdm-cache-startup": {
+    "verdict": "WARN",
+    "rules": ["pdm-startup"]
+  },
+  "pdm-ordinary": {
+    "verdict": "CLEAN",
+    "rules": []
+  },
+  "docker-kit-destination": {
+    "verdict": "WARN",
+    "rules": ["docker-kit-credentials"]
+  },
+  "docker-kit-ordinary": {
+    "verdict": "CLEAN",
+    "rules": []
+  },
+  "claude-permission-handlers": {
+    "verdict": "WARN",
+    "rules": ["claude-permission-hook"]
+  },
+  "claude-notification-only": {
+    "verdict": "CLEAN",
+    "rules": []
+  },
+  "skill-updater-pair": {
+    "verdict": "WARN",
+    "rules": ["skill-dll-sideload"]
+  },
+  "skill-library-only": {
+    "verdict": "CLEAN",
+    "rules": []
+  },
+  "gguf-template-trailer": {
+    "verdict": "WARN",
+    "rules": ["gguf-metadata"]
+  },
+  "gguf-normal-padding": {
+    "verdict": "CLEAN",
+    "rules": []
   }
 }

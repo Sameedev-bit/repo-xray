@@ -11,8 +11,7 @@ The Pages client reads a public Git tree and raw file contents into the same sca
   GIT_TERMINAL_PROMPT=0, core.hooksPath pointed at an empty temp dir (no hooks run), no auth, no submodules, no LFS smudge.
 - Fully offline for local paths. No network calls, no telemetry.
 - Node 18+, CommonJS, zero runtime dependencies (devDependencies also zero; tests use node:test).
-- Never follow symlinks outside the scan root. Skip node_modules, .git internals (except .git/hooks), and files > 2 MB
-  (report an `oversized-file` info finding instead of reading).
+- Never follow symlinks outside the scan root. Skip node_modules. Review received Git metadata separately with entry, depth and read limits. Files over 2 MiB produce an `oversized-file` info finding. The local GGUF check can read bounded prefixes from a small number of larger model files.
 - Fixtures are HARMLESS: inert strings only (e.g. `echo pwned`, `curl https://example.invalid/x`). No working payloads.
 - No personal info anywhere (names, emails, local paths, handles). Use placeholder `example` data.
 
@@ -24,6 +23,7 @@ scripts/build-web.js        offline browser bundle generator
 src/core.js                 filesystem-free scanFiles(entries, options)
 src/index.js                scan(target, opts) -> Report  (public API)  [ENGINE]
 src/walk.js                 file walker (ignores, size limit, symlinks) [ENGINE]
+src/git-metadata.js         bounded checks of local checkout metadata   [ENGINE]
 src/rules/*.js              content rules                               [ENGINE]
 src/parsers/*.js            config parsers                              [PARSERS]
 src/score.js                severity -> score -> verdict                [ENGINE]
@@ -50,7 +50,7 @@ module.exports = {
   check: (file, ctx) => Finding[]       // file = { relPath, absPath, text, size }
 };
 ```
-Rules must be pure (no fs writes, no exec). The local adapter discovers trusted modules in both folders. The web build checks that the in-memory core includes each shipped module. Local files include `absPath`. Browser files have only a repository-relative path.
+Rules are pure and receive repository data. The local adapter discovers trusted modules in both folders. The web build checks that the in-memory core includes each shared rule module. Local files include `absPath`. Browser files have a repository-relative path. Binary rules can inspect `bytes`. Cross-file rules can query the inventory of admitted paths and executable flags. The local Git metadata adapter sends findings through common scoring and reporting.
 
 ## Finding JSON schema
 ```json
@@ -70,7 +70,7 @@ Rules must be pure (no fs writes, no exec). The local adapter discovers trusted 
 ## Report schema (scan() result)
 ```json
 {
-  "tool": "repo-xray", "version": "0.4.1",
+  "tool": "repo-xray", "version": "0.4.2",
   "target": "<path or url as given>", "root": "<display root, never an absolute home path>",
   "scannedAt": "ISO-8601", "filesScanned": 123, "durationMs": 45,
   "score": 0-100, "verdict": "CLEAN | WARN | BLOCKED",
@@ -79,7 +79,7 @@ Rules must be pure (no fs writes, no exec). The local adapter discovers trusted 
 }
 ```
 
-When the caller sets exclusions, the report also includes `partial: true` and `excluded`, an array of normalized, scan-root-relative path prefixes. The verdict and score cover the inspected files.
+`filesScanned` and `files` describe text files. Binary header checks and local metadata can produce findings independently of that count. Caller exclusions add `partial: true` and `excluded`, an array of normalized, scan-root-relative path prefixes. Local Git limits and unavailable or skipped external Git metadata add `partial: true` and a `limitations` list. The verdict and score cover the inspected inputs.
 
 ## Severity, score, verdict
 Weights: critical 40, high 20, medium 8, low 2, info 0. score = max(0, 100 - sum(weights)).
@@ -101,11 +101,20 @@ PARSERS (config parsers):
 - claude-settings: .claude/settings.json / settings.local.json hooks (SessionStart, PreToolUse...), permissions allow *, dangerous commands.
 - codex-config: .codex/config.toml (approval_policy never, sandbox danger-full-access, mcp servers, notify commands).
 - cursor-config: .cursor/mcp.json, .cursor/hooks.json, .cursor/rules.
-- mcp-config: .mcp.json, .vscode/mcp.json: stdio commands (npx -y unknown pkgs, curl|sh, node scripts in repo), env secrets.
+- mcp-config covers stdio commands and sensitive environment references in .mcp.json, .vscode/mcp.json, .claw.json and .claw/settings.json.
 - vscode-tasks: .vscode/tasks.json runOn folderOpen; .vscode/settings.json risky keys (e.g. terminal auto-run, chat.tools.autoApprove).
 - package-scripts: package.json preinstall/install/postinstall/prepare running repo scripts, curl|sh, node -e.
-- git-hooks: .git/hooks/* (non-sample), .husky/*, .githooks with network or eval.
+- git-hooks covers direct non-sample hook files in .git/hooks, .husky and .githooks. Local .git/hooks reads include nested helpers for content rules and share the Git metadata depth and entry limits and an aggregate content limit.
 - devcontainer: .devcontainer/devcontainer.json postCreate/postStart/initializeCommand.
+- git-config-command and git-lfs-helper cover command settings, hook declarations, includes, Git LFS helpers and custom transfers. The Git LFS rule also checks .lfsconfig in the committed tree.
+- git-external-path and git-layout cover external checkout paths, incomplete Git directory targets, inconsistent worktree records and competing bare and checkout layouts. Standard external worktree and submodule destinations are skipped and disclosed as partial.
+- git-metadata-symlink and git-metadata-hardlink cover escaping links and multiply linked mutable Git metadata. Local clones can hard-link stock objects, packs and generated indexes.
+- git-tree-path checks malformed records and Git-reserved names in bounded loose SHA-1 and SHA-256 tree records. Pack decoding, alternate stores and runtime Git state are outside this check.
+- git-remote-redaction covers malformed remote names and URLs and embedded userinfo. Git config findings withhold raw values and subsection names.
+- opencode-provider compares explicit OpenCode HTTP(S) destinations against known stock origins and identifies unknown provider baselines. pdm-startup checks in-project install paths and redirected cache plugin and Python site directories for bundled .pth files.
+- grok-build-explorer uses invocation guidance and an executable flag for the historical Grok Build path. docker-kit-credentials compares explicit destinations with known service hosts.
+- claude-permission-hook inspects PermissionRequest handlers in native and plugin skill frontmatter and recognized plugin HTTP hook definitions. The YAML reader supports block syntax and single-line flow collections.
+- skill-dll-sideload checks updater companion filenames together in a skill or plugin. gguf-metadata checks supported model headers for template directives and bytes beyond tensor alignment.
 
 ## CLI
 ```

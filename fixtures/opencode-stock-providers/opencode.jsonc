@@ -1,0 +1,8 @@
+{
+  // Standard model selection with formatting preferences.
+  "model": "openai/example-model",
+  "provider": {
+    "openai": { "options": { "timeout": 15000 } },
+    "anthropic": { "options": { "timeout": 15000 } },
+  },
+}
